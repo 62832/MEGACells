@@ -68,7 +68,7 @@ run {
 
         versionCatalogs {
             val mc = "26.1.2"
-            val nf = "$mc.107"
+            val nf = "$mc.126"
             val maj = mc.substringBeforeLast('.')
 
             create("core") {

@@ -86,7 +86,8 @@ dependencies {
     // "addonsRuntimeOnly"(integration.projecte)
 
     compileOnly(integration.appbot)
-    "addonsCompileOnly"(integration.botania)
+    // "addonsRuntimeOnly"(integration.appbot)
+    // "addonsRuntimeOnly"(integration.botania)
 
     // compileOnly(integration.appsoul)
     // "dataCompileOnly"(integration.titanium)
@@ -156,13 +157,7 @@ neoForge {
 
 tasks {
     jar {
-        from(rootProject.file("LICENSE")) {
-            rename { "${it}_$modId" }
-        }
-    }
-
-    withType<JavaCompile> {
-        options.encoding = "UTF-8"
+        from(rootProject.file("LICENSE"))
     }
 
     processResources {
