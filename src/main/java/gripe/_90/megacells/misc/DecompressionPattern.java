@@ -33,6 +33,16 @@ public class DecompressionPattern implements IPatternDetails {
         this.definition = AEItemKey.of(definition);
     }
 
+    private DecompressionPattern(AEItemKey definition, Encoded encoded) {
+        this.definition = definition;
+        this.from = encoded.from();
+        this.to = encoded.to();
+    }
+
+    static DecompressionPattern decode(AEItemKey definition, Encoded encoded) {
+        return new DecompressionPattern(definition, encoded);
+    }
+
     @Override
     public AEItemKey getDefinition() {
         return definition;

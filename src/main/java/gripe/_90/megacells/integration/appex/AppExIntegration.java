@@ -12,9 +12,9 @@ import appeng.items.storage.StorageTier;
 import gripe._90.megacells.definition.MEGAItems;
 import gripe._90.megacells.integration.IntegrationHelper;
 
-import es.degrassi.appexp.definition.AExpItems;
-import es.degrassi.appexp.item.ExperiencePortableCellItem;
-import es.degrassi.appexp.item.ExperienceStorageCell;
+import es.degrassi.appex.definition.AExpItems;
+import es.degrassi.appex.item.ExperiencePortableCellItem;
+import es.degrassi.appex.item.ExperienceStorageCell;
 
 public class AppExIntegration implements IntegrationHelper {
     @Override

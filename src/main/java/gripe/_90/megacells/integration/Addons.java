@@ -10,6 +10,7 @@ import net.neoforged.neoforge.common.util.Lazy;
 import gripe._90.megacells.definition.MEGATranslations;
 import gripe._90.megacells.integration.ae2wt.AE2WTIntegration;
 import gripe._90.megacells.integration.appbot.AppBotIntegration;
+import gripe._90.megacells.integration.appex.AppExIntegration;
 import gripe._90.megacells.integration.appflux.AppFluxIntegration;
 import gripe._90.megacells.integration.appmek.AppMekIntegration;
 
@@ -19,7 +20,7 @@ public enum Addons {
     APPMEK("Applied Mekanistics", () -> new AppMekIntegration(), true),
     APPBOT("Applied Botanics", () -> new AppBotIntegration(), true),
     ARSENG("Ars Énergistique"),
-    APPEX("Applied Experienced"),
+    APPEX("Applied Experienced", () -> new AppExIntegration(), true),
     APPFLUX("Applied Flux", () -> new AppFluxIntegration(), true),
     // AppliedE stays disabled even as a compile-only stub: MEGA's own MEGAEMCInterfaceBlockEntity/
     // MEGAEMCInterfacePart directly `extends` AppliedE's own classes (not just reference them), so the

@@ -129,5 +129,8 @@
   "item.megacells.source_storage_cell_1m": "1М МЭ МЕГА ячейка хранения источника",
   "item.megacells.source_storage_cell_4m": "4М МЭ МЕГА ячейка хранения источника",
   "item.megacells.source_storage_cell_16m": "16М МЭ МЕГА ячейка хранения источника",
-  "item.megacells.source_storage_cell_64m": "64М МЭ МЕГА ячейка хранения источника"
+  "item.megacells.source_storage_cell_64m": "64М МЭ МЕГА ячейка хранения источника",
+  "item.megacells.source_storage_cell_256m": "256М МЭ МЕГА ячейка хранения источника",
+  "pack.megacells.ClassicCellColours": "MEGA: классические цвета ячеек",
+  "pack.megacells.ClassicCellColoursDesc": "Старые красно-фиолетовые цвета для уровней ячеек AE2 и MEGA."
 }

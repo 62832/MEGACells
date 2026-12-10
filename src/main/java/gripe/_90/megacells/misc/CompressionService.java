@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.networking.GridServices;
 import appeng.api.stacks.AEItemKey;
 import appeng.util.CraftingRecipeUtil;
@@ -46,6 +47,7 @@ public class CompressionService {
     private static final Map<AEItemKey, CompressionChain> cachedChains = new WeakHashMap<>();
 
     public static void init() {
+        PatternDetailsHelper.registerDecoder(DecompressionPatternDecoder.INSTANCE);
         GridServices.register(DecompressionService.class, DecompressionService.class);
 
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> {
