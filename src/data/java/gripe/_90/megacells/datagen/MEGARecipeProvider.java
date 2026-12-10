@@ -230,7 +230,7 @@ public class MEGARecipeProvider extends RecipeProvider.Runner {
                     Ingredient.of(items.getOrThrow(ConventionTags.COPPER_INGOT)),
                     Ingredient.of(AEBlocks.SKY_STONE_BLOCK));
             TransformRecipeBuilder.transform(
-                    output,
+                    conditional(output, Addons.APPMEK),
                     MEGACells.makeId("transform/sky_osmium_ingot"),
                     MEGAItems.SKY_OSMIUM_INGOT,
                     2,

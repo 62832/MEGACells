@@ -64,27 +64,36 @@ run {
                 url = uri("https://cursemaven.com")
                 content { includeGroup("curse.maven") }
             }
+
+            maven {
+                name = "Modrinth"
+                url = uri("https://api.modrinth.com/maven")
+                content { includeGroup("maven.modrinth") }
+            }
         }
 
         versionCatalogs {
             val mc = "26.1.2"
-            val nf = "$mc.107"
+            val nf = "$mc.130"
             val maj = mc.substringBeforeLast('.')
 
             create("core") {
                 version("minecraft", mc)
                 version("neoforge", nf)
-                version("ae2", "$maj.13-beta")
+                version("ae2", "$maj.15-beta")
                 library("ae2", "org.appliedenergistics", "appliedenergistics2").versionRef("ae2")
             }
 
             create("integration") {
-                version("ae2wtlib", "$maj.1-beta")
+                version("ae2wtlib", "$maj.3-beta")
                 library("ae2wtlib", "de.mari_023", "ae2wtlib").versionRef("ae2wtlib")
                 library("ae2wtlibapi", "de.mari_023", "ae2wtlib_api").versionRef("ae2wtlib")
 
                 library("appflux", "curse.maven", "applied-flux-965012").version("9025081")
                 library("glodium", "curse.maven", "glodium-957920").version("8196173")
+
+                library("appex", "maven.modrinth", "applied-experienced").version("26.1.2-2.0.0")
+                library("explib", "maven.modrinth", "experiencelib").version("26.1.2-2.1.1-build-29")
 
                 // The rest don't have Minecraft 26.1 releases yet. Their integration code compiles
                 // against these last-known 1.21.1 jars as compile-only stubs (never on the runtime
@@ -100,9 +109,6 @@ run {
                 // library("arseng", "curse.maven", "ars-energistique-905641").version("6021072")
                 // library("arsnouveau", "com.hollingsworth.ars_nouveau", "ars_nouveau-1.21.1").version("5.10.0.1183")
                 // 
-                // library("appex", "curse.maven", "applied-experienced-1157608").version("6112629")
-                // library("explib", "curse.maven", "experiencelib-1156551").version("5992832")
-                // 
                 // library("appliede", "curse.maven", "appliede-1009940").version("6430033")
                 // library("projecte", "curse.maven", "projecte-226410").version("6301953")
                 // 
@@ -112,8 +118,8 @@ run {
                 // library("titanium", "curse.maven", "titanium-287342").version("6875285")
                 // library("soulpliedenergistics", "curse.maven", "soulplied-energistics-1143614").version("6771121")
 
-                // ArsEng, AppEx and Applied Soul each have their own storage cell item class
-                // (SourceCellItem, ExperienceStorageCell, SoulCellItem) that directly overrides
+                // ArsEng and Applied Soul each have their own storage cell item class
+                // (SourceCellItem, SoulCellItem) that directly overrides
                 // Item#use() with a signature that no longer exists in 26.1, which javac can't route
                 // around even as a compile-only stub (see build.gradle.kts).
                 // 
