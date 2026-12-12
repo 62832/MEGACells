@@ -1,39 +1,70 @@
 package gripe._90.megacells.integration;
 
-import net.minecraft.data.recipes.RecipeOutput;
+import java.util.function.Supplier;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.fml.loading.moddiscovery.ModInfo;
-import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
+import net.neoforged.neoforge.common.util.Lazy;
 
+import gripe._90.megacells.definition.MEGATranslations;
+import gripe._90.megacells.integration.ae2wt.AE2WTIntegration;
+import gripe._90.megacells.integration.appbot.AppBotIntegration;
+import gripe._90.megacells.integration.appex.AppExIntegration;
+import gripe._90.megacells.integration.appflux.AppFluxIntegration;
+import gripe._90.megacells.integration.appliede.AppliedEIntegration;
+import gripe._90.megacells.integration.appmek.AppMekIntegration;
+import gripe._90.megacells.integration.appsoul.AppSoulIntegration;
+import gripe._90.megacells.integration.arseng.ArsEngIntegration;
+
+@SuppressWarnings("Convert2MethodRef")
 public enum Addons {
-    APPMEK("Applied Mekanistics"),
-    APPBOT("Applied Botanics"),
-    ARSENG("Ars Énergistique"),
-    APPLIEDE("AppliedE"),
-    AE2WTLIB_API("AE2WTLib API");
+    AE2WTLIB("AE2WTLib", () -> new AE2WTIntegration()),
+    APPMEK("Applied Mekanistics", () -> new AppMekIntegration()),
+    APPBOT("Applied Botanics", () -> new AppBotIntegration()),
+    ARSENG("Ars Énergistique", () -> new ArsEngIntegration()),
+    APPEX("Applied Experienced", () -> new AppExIntegration()),
+    APPFLUX("Applied Flux", () -> new AppFluxIntegration()),
+    APPLIEDE("AppliedE", () -> new AppliedEIntegration()),
+    APPLIEDSOUL("Applied Soul", () -> new AppSoulIntegration()),
+// APPELEM("Applied Elemental"),
+;
 
     private final String modName;
+    private final Supplier<IntegrationHelper> helper;
+    private final boolean enabled; // TODO: Needs a more dynamic approach than this...
 
-    Addons(String modName) {
+    Addons(String modName, Supplier<IntegrationHelper> helper) {
+        this(modName, helper, true);
+    }
+
+    Addons(String modName, Supplier<IntegrationHelper> helper, boolean enabled) {
         this.modName = modName;
+        this.helper = Lazy.of(helper);
+        this.enabled = enabled;
     }
 
     public String getModId() {
         return name().toLowerCase();
     }
 
-    public String getModName() {
-        return modName;
+    public IntegrationHelper getHelper() {
+        return helper.get();
     }
 
     public boolean isLoaded() {
-        return ModList.get() != null
-                ? ModList.get().isLoaded(getModId())
-                : LoadingModList.get().getMods().stream().map(ModInfo::getModId).anyMatch(getModId()::equals);
+        return enabled
+                && (ModList.get() != null
+                        ? ModList.get().isLoaded(getModId())
+                        : LoadingModList.get().getMods().stream()
+                                .map(ModInfo::getModId)
+                                .anyMatch(getModId()::equals));
     }
 
-    public RecipeOutput conditionalRecipe(RecipeOutput output) {
-        return output.withConditions(new ModLoadedCondition(getModId()));
+    public Component getUnavailableTooltip() {
+        return (enabled ? MEGATranslations.NotInstalled.text(modName) : MEGATranslations.NotYetAvailable.text())
+                .withStyle(ChatFormatting.GRAY);
     }
 }

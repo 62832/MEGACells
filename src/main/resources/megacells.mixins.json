@@ -2,8 +2,18 @@
   "required": true,
   "minVersion": "0.8.5",
   "package": "gripe._90.megacells.mixin",
-  "mixins": ["ItemEntityMixin"],
-  "client": ["client.BuiltInModelHooksAccessor", "client.ModelBakeryMixin"],
+  "mixins": [
+    "AbstractCraftingUnitBlockMixin",
+    "CellWorkbenchBlockEntityMixin",
+    "CellWorkbenchMenuMixin",
+    "CraftingBlockItemMixin",
+    "ItemEntityMixin",
+    "ItemMenuHostMixin"
+  ],
+  "client": [
+    "client.BuiltInModelHooksMixin",
+    "client.CellWorkbenchScreenMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

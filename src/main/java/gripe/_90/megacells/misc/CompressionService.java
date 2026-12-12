@@ -1,135 +1,256 @@
 package gripe._90.megacells.misc;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import net.minecraft.core.RegistryAccess;
-import net.minecraft.world.item.Item;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+import appeng.api.networking.GridServices;
 import appeng.api.stacks.AEItemKey;
 
-import gripe._90.megacells.definition.MEGATags;
+import gripe._90.megacells.definition.MEGADataMaps;
 
 public class CompressionService {
-    public static final CompressionService INSTANCE = new CompressionService();
+    private static final Logger LOGGER = LoggerFactory.getLogger(CompressionService.class);
+    private static final CompressionChain EMPTY = new CompressionChain(List.of());
 
-    // Each chain is a list of "variants", where each variant consists of the item itself along with an associated value
-    // dictating how much of the previous variant's item is needed to compress into that variant.
-    // This value is typically either 4 or 9 for any given item, or 1 for the smallest base variant.
-    private final Set<CompressionChain> compressionChains = new HashSet<>();
+    /**
+     * Each chain is a list of "variants", where each variant consists of the item itself along with an associated value
+     * dictating how much of the previous variant's item is needed to compress into that variant. This value will be
+     * between 1 and 9 (inclusive) for any given item, or just 1 for the smallest base variant.
+     */
+    private static final List<CompressionChain> chains = new ArrayList<>();
 
-    // It may be desirable for some items to be included as variants in a chain in spite of any recipes involving those
-    // items not being reversible. Hence, we override any reversibility checks and generate a variant for such an item
-    // based on its usually irreversible recipe.
-    private final Set<Override> overrides = new HashSet<>();
+    private static final Map<AEItemKey, CompressionChain> cachedChains = new WeakHashMap<>();
 
-    private CompressionService() {}
+    public static void init() {
+        GridServices.register(DecompressionService.class, DecompressionService.class);
 
-    public Optional<CompressionChain> getChain(AEItemKey item) {
-        return compressionChains.stream()
-                .filter(chain -> chain.containsVariant(item))
-                .findFirst();
+        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> {
+            var server = event.getServer();
+            loadRecipes(server.getRecipeManager(), server.registryAccess());
+        });
+
+        NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, event -> {
+            // Only rebuild cache in the event of a data pack /reload and not when a new player joins
+            if (event.getPlayer() == null) {
+                var server = event.getPlayerList().getServer();
+                loadRecipes(server.getRecipeManager(), server.registryAccess());
+                PacketDistributor.sendToAllPlayers(new SyncCompressionChainsPacket(chains));
+            } else {
+                PacketDistributor.sendToPlayer(event.getPlayer(), new SyncCompressionChainsPacket(chains));
+            }
+        });
     }
 
-    public void loadRecipes(RecipeManager recipeManager, RegistryAccess access) {
-        // Clear old chain cache in case of the server restarting or recipes being reloaded
-        compressionChains.clear();
-        overrides.clear();
+    /**
+     * Retrieves a compression chain containing a given item as any of its "variants".
+     *
+     * @param item The item to retrieve a corresponding chain for.
+     * @return The {@link CompressionChain} corresponding to this item, or the {@code EMPTY} chain if no real chain
+     * exists for it or the given item was {@code null}.
+     */
+    @NotNull
+    public static CompressionChain getChain(@Nullable AEItemKey item) {
+        if (item == null) {
+            return EMPTY;
+        }
 
-        // Retrieve all available "compression" and "decompression" recipes from the current server's recipe manager
+        var cached = cachedChains.get(item);
+
+        if (cached != null) {
+            return cached;
+        }
+
+        for (var chain : chains) {
+            if (chain.containsVariant(item)) {
+                for (var j = 0; j < chain.size(); j++) {
+                    cachedChains.put(AEItemKey.of(chain.getItem(j)), chain);
+                }
+
+                return chain;
+            }
+        }
+
+        cachedChains.put(item, EMPTY);
+        return EMPTY;
+    }
+
+    /**
+     * Synchronises chains gathered on the server to connected clients. Required in order for the compression
+     * <b>cutoff</b> feature of Bulk Cells to be accessible to clients playing on a multiplayer server.
+     */
+    public static void syncToClient(SyncCompressionChainsPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            chains.clear();
+            cachedChains.clear();
+            chains.addAll(packet.chains());
+        });
+    }
+
+    /**
+     * (Re-)Initialises all compression chains upon initial server start-up, and upon any datapack {@code /reload}s in
+     * case of any crafting recipes changing which may differ from those used to generate previous chains.
+     */
+    private static void loadRecipes(RecipeManager recipeManager, RegistryAccess access) {
+        // Clear old chain cache in case of the server restarting or recipes being reloaded
+        chains.clear();
+        cachedChains.clear();
+
         var compressed = new ArrayList<CraftingRecipe>();
         var decompressed = new ArrayList<CraftingRecipe>();
+        var overrides = new ArrayList<CompressionOverride>();
 
         for (var recipe : recipeManager.getAllRecipesFor(RecipeType.CRAFTING)) {
             if (isCompressionRecipe(recipe.value(), access)) {
                 compressed.add(recipe.value());
-            } else if (isDecompressionRecipe(recipe.value(), access)) {
+            } else if (isDecompressionRecipe(recipe.value())) {
                 decompressed.add(recipe.value());
             }
         }
 
-        // Filter gathered candidate recipes and retain only those that are reversible (i.e. those which can be carried
-        // out back and forth to compress/decompress a resource without affecting the underlying quantity of it)
-        compressed.removeIf(recipe -> isIrreversible(recipe, decompressed, access));
-        decompressed.removeIf(recipe -> isIrreversible(recipe, compressed, access));
+        compressed.removeIf(recipe -> isIrreversible(recipe, decompressed, overrides, access));
+        decompressed.removeIf(recipe -> isIrreversible(recipe, compressed, overrides, access));
 
+        // Keep a copy of the overrides list for logging purposes
+        var initialOverrides = List.copyOf(overrides);
+
+        // Prioritise recipes whose ingredients have only one potential item, to try and mitigate situations where items
+        // have not been unified properly and some (modded) item's subsequent variant is of an identical resource from
+        // a different mod than intended
         var ingredientSize = Comparator.<CraftingRecipe>comparingInt(
                 r -> r.getIngredients().getFirst().getItems().length);
         compressed.sort(ingredientSize);
         decompressed.sort(ingredientSize);
 
-        // Pull all available compression chains from the recipe shortlist and add these to the cache
-        Stream.concat(compressed.stream(), decompressed.stream()).forEach(recipe -> {
-            var baseVariant = recipe.getResultItem(access).getItem();
+        while (!compressed.isEmpty()) {
+            var base = compressed.removeFirst().getResultItem(access).copy();
+            decompressed.removeIf(recipe -> ItemStack.isSameItemSameComponents(base, recipe.getResultItem(access)));
+            chains.add(generateChain(base, compressed, decompressed, overrides, access));
+        }
 
-            if (getChain(AEItemKey.of(baseVariant)).isEmpty()) {
-                compressionChains.add(generateChain(baseVariant, compressed, decompressed, access));
-            }
-        });
+        LOGGER.info(
+                "Initialised bulk compression. Gathered {} compression chains, with {} overrides.",
+                chains.size(),
+                initialOverrides.size() - overrides.size());
     }
 
-    private CompressionChain generateChain(
-            Item baseVariant,
+    /**
+     * Generates and returns a new {@link CompressionChain} given an initial "base variant" item, two lists of
+     * "compression" and "decompression" recipe candidates and a list of "overrides" gathered previously. Operates
+     * destructively on the given recipe lists in order to remove corresponding "opposite" recipes and prevent further
+     * unnecessary reiterations with items already put into a previous chain.
+     */
+    private static CompressionChain generateChain(
+            ItemStack baseVariant,
             List<CraftingRecipe> compressed,
             List<CraftingRecipe> decompressed,
+            List<CompressionOverride> overrides,
             RegistryAccess access) {
-        var variants = new LinkedList<Item>();
-        var multipliers = new LinkedList<Byte>();
+        var lowerList = new ArrayList<ItemStack>();
+        lowerList.add(baseVariant);
 
-        variants.addFirst(baseVariant);
+        var stackHashes = new ArrayList<Integer>();
+        stackHashes.add(ItemStack.hashItemAndComponents(baseVariant));
 
-        for (var lower = getNextVariant(baseVariant, decompressed, false, access); lower != null; ) {
-            variants.addFirst(lower.item().getItem());
-            multipliers.addFirst(lower.factor());
-            lower = getNextVariant(lower.item().getItem(), decompressed, false, access);
+        for (var lower = getNextVariant(baseVariant, decompressed, overrides, false, access); lower != null; ) {
+            var stack = lower;
+
+            if (stackHashes.contains(ItemStack.hashItemAndComponents(stack))) {
+                if (stack.getCount() != 1) {
+                    LOGGER.warn(
+                            "Duplicate lower compression variant detected: {}. Check any recipe involving this item for problems.",
+                            stack);
+                }
+
+                break;
+            }
+
+            lowerList.add(stack);
+            compressed.removeIf(recipe -> ItemStack.isSameItemSameComponents(stack, recipe.getResultItem(access)));
+            lower = getNextVariant(stack, decompressed, overrides, false, access);
         }
 
-        multipliers.addFirst((byte) 1);
-        var chain = new CompressionChain();
+        var variantList = new ArrayList<ItemStack>();
 
-        for (var i = 0; i < variants.size(); i++) {
-            chain.add(AEItemKey.of(variants.get(i)), multipliers.get(i));
+        for (var i = lowerList.size(); i > 0; i--) {
+            variantList.add(lowerList
+                    .get(i - 1)
+                    .copyWithCount(lowerList.get((i) % lowerList.size()).getCount()));
         }
 
-        for (var higher = getNextVariant(baseVariant, compressed, true, access); higher != null; ) {
-            chain.add(higher);
-            higher = getNextVariant(higher.item().getItem(), compressed, true, access);
+        for (var higher = getNextVariant(baseVariant, compressed, overrides, true, access); higher != null; ) {
+            if (stackHashes.contains(ItemStack.hashItemAndComponents(higher))) {
+                if (higher.getCount() != 1) {
+                    LOGGER.warn(
+                            "Duplicate higher compression variant detected: {}. Check any recipe involving this item for problems.",
+                            higher);
+                }
+
+                break;
+            }
+
+            var stack = higher;
+            variantList.add(stack);
+            decompressed.removeIf(recipe -> ItemStack.isSameItemSameComponents(stack, recipe.getResultItem(access)));
+            higher = getNextVariant(stack, compressed, overrides, true, access);
         }
 
+        var chain = new CompressionChain(variantList);
+        LOGGER.debug("Gathered bulk compression chain: {}", chain);
         return chain;
     }
 
-    private Variant getNextVariant(Item item, List<CraftingRecipe> recipes, boolean compressed, RegistryAccess access) {
+    /**
+     * Retrieves the "next" variant for a given item based on a given list of recipes and overrides, and whether the
+     * recipes given are "compression" or "decompression" recipes.
+     */
+    private static ItemStack getNextVariant(
+            ItemStack item,
+            List<CraftingRecipe> recipes,
+            List<CompressionOverride> overrides,
+            boolean compressed,
+            RegistryAccess access) {
         for (var override : overrides) {
-            if (compressed && override.smaller.equals(item)) {
-                return new Variant(override.larger, override.factor);
+            if (compressed && ItemStack.isSameItemSameComponents(override.smaller(), item)) {
+                overrides.remove(override);
+                return override.larger();
             }
 
-            if (!compressed && override.larger.equals(item)) {
-                return new Variant(override.smaller, override.factor);
+            if (!compressed && ItemStack.isSameItemSameComponents(override.larger(), item)) {
+                overrides.remove(override);
+                return override.smaller();
             }
         }
 
         for (var recipe : recipes) {
             for (var input : recipe.getIngredients().getFirst().getItems()) {
-                if (input.getItem().equals(item)) {
-                    return new Variant(recipe.getResultItem(access).getItem(), (byte)
-                            (compressed
-                                    ? recipe.getIngredients().size()
-                                    : recipe.getResultItem(access).getCount()));
+                if (ItemStack.isSameItemSameComponents(item, input)) {
+                    recipes.remove(recipe);
+                    return recipe.getResultItem(access)
+                            .copyWithCount(
+                                    compressed
+                                            ? recipe.getIngredients().size()
+                                            : recipe.getResultItem(access).getCount());
                 }
             }
         }
@@ -137,38 +258,50 @@ public class CompressionService {
         return null;
     }
 
-    private boolean isDecompressionRecipe(CraftingRecipe recipe, RegistryAccess access) {
-        return recipe.getIngredients().stream().filter(i -> !i.isEmpty()).count() == 1
-                && Set.of(4, 9).contains(recipe.getResultItem(access).getCount());
+    /**
+     * Tests that a given recipe is a "decompression" recipe, i.e. a recipe with only a single ingredient presumably
+     * being split into some quantity of a "smaller" result item.
+     */
+    private static boolean isDecompressionRecipe(CraftingRecipe recipe) {
+        return recipe.getIngredients().stream().filter(i -> !i.isEmpty()).count() == 1;
     }
 
-    private boolean isCompressionRecipe(CraftingRecipe recipe, RegistryAccess access) {
-        var ingredients = recipe.getIngredients();
-        return recipe.getResultItem(access).getCount() == 1
-                && ingredients.stream().noneMatch(Ingredient::isEmpty)
-                && Set.of(4, 9).contains(ingredients.size())
-                && sameIngredient(recipe);
-    }
-
-    private boolean sameIngredient(CraftingRecipe recipe) {
-        var ingredients = recipe.getIngredients();
-
-        if (recipe instanceof ShapedRecipe) {
-            return ingredients.stream().distinct().count() <= 1;
+    /**
+     * Tests that a given recipe is a "compression" recipe, i.e. a recipe where every non-empty ingredient is the same
+     * and corresponds to the same set of item values. It is assumed that at least one such ingredient is being crafted
+     * up into a "larger" item such as a storage block, of which no more than one (1) of this resulting item should be
+     * crafted.
+     */
+    private static boolean isCompressionRecipe(CraftingRecipe recipe, RegistryAccess access) {
+        if (recipe.getResultItem(access).getCount() != 1) {
+            return false;
         }
 
-        // Check further for any odd cases (e.g. melon blocks having a shapeless recipe instead of a shaped one)
+        var ingredients = recipe.getIngredients().stream()
+                .filter(i -> !i.isEmpty())
+                .distinct()
+                .toList();
+
+        if (ingredients.isEmpty()) {
+            return false;
+        }
+
+        if (ingredients.size() == 1) {
+            return true;
+        }
+
+        // Check further for any odd cases such as certain mods' metal ingot/block recipes post-unification
         var first = ingredients.getFirst().getItems();
 
-        for (var ingredient : ingredients) {
-            var stacks = ingredient.getItems();
+        for (var i = 1; i < ingredients.size(); i++) {
+            var stacks = ingredients.get(i).getItems();
 
             if (stacks.length != first.length) {
                 return false;
             }
 
-            for (var i = 0; i < stacks.length; i++) {
-                if (!ItemStack.isSameItemSameComponents(stacks[i], first[i])) {
+            for (var j = 0; j < stacks.length; j++) {
+                if (!ItemStack.isSameItemSameComponents(stacks[j], first[j])) {
                     return false;
                 }
             }
@@ -177,8 +310,19 @@ public class CompressionService {
         return true;
     }
 
-    private boolean isIrreversible(CraftingRecipe recipe, List<CraftingRecipe> candidates, RegistryAccess access) {
-        if (overrideRecipe(recipe, access)) {
+    /**
+     * Tests a given recipe against a list of corresponding candidate recipes in the opposite direction to check whether
+     * the initial recipe is (ir)reversible. In other words, given a compression recipe and a list of candidate
+     * <b>de</b>compression recipes (without accounting for overrides), this method returns {@code true} if there is no
+     * corresponding decompression recipe which can be carried out to "reverse" the result of the initial compression
+     * recipe and hence restore the original quantity of the smaller variant item previously compressed.
+     */
+    private static boolean isIrreversible(
+            CraftingRecipe recipe,
+            List<CraftingRecipe> candidates,
+            List<CompressionOverride> overrides,
+            RegistryAccess access) {
+        if (overrideRecipe(recipe, overrides, access)) {
             return false;
         }
 
@@ -189,10 +333,29 @@ public class CompressionService {
             var input = candidate.getIngredients().getFirst().getItems();
             var output = candidate.getResultItem(access).getItem();
 
-            var compressible = Arrays.stream(input).anyMatch(i -> i.is(testOutput));
-            var decompressible = Arrays.stream(testInput).anyMatch(i -> i.is(output));
+            var compressible = false;
+            var decompressible = false;
 
-            if (compressible && decompressible) {
+            for (var i : input) {
+                if (i.is(testOutput) && !isBlacklisted(i)) {
+                    compressible = true;
+                    break;
+                }
+            }
+
+            for (var i : testInput) {
+                if (i.is(output) && !isBlacklisted(i)) {
+                    decompressible = true;
+                    break;
+                }
+            }
+
+            // spotless:off
+            var sameQuantity = candidate.getResultItem(access).getCount() == recipe.getIngredients().size()
+                            && recipe.getResultItem(access).getCount() == candidate.getIngredients().size();
+            // spotless:on
+
+            if (compressible && decompressible && sameQuantity) {
                 return false;
             }
         }
@@ -200,31 +363,64 @@ public class CompressionService {
         return true;
     }
 
-    private boolean overrideRecipe(CraftingRecipe recipe, RegistryAccess access) {
-        for (var input : recipe.getIngredients().getFirst().getItems()) {
-            if (input.is(MEGATags.COMPRESSION_OVERRIDES)) {
-                // Less expensive to check for decompression rather than compression, and since this method is only
-                // being used on recipes that are candidates for either compression or decompression, this is fine.
-                var compressed = !isDecompressionRecipe(recipe, access);
-                var output = recipe.getResultItem(access);
+    /**
+     * It may be desirable for some items to be included as variants in a chain in spite of any recipes involving those
+     * items not being reversible. Hence, we override any reversibility checks and generate a variant for such an item
+     * based on its usually irreversible recipe.
+     */
+    private static boolean overrideRecipe(
+            CraftingRecipe recipe, List<CompressionOverride> overrides, RegistryAccess access) {
+        var output = recipe.getResultItem(access);
 
-                var smaller = (compressed ? input : output).getItem();
-                var larger = (compressed ? output : input).getItem();
-                var factor = (byte) (compressed ? recipe.getIngredients().size() : output.getCount());
+        if (isBlacklisted(output)) {
+            return false;
+        }
 
-                overrides.add(new Override(smaller, larger, factor));
-                return true;
+        var ingredients = recipe.getIngredients().stream()
+                .filter(ingredient -> !ingredient.isEmpty())
+                .toList();
+
+        for (var input : ingredients.getFirst().getItems()) {
+            var inputVariant = input.getItemHolder().getData(MEGADataMaps.COMPRESSION_OVERRIDE);
+
+            if (inputVariant == null) {
+                continue;
             }
+
+            if (inputVariant != output.getItem()) {
+                continue;
+            }
+
+            var decompressed = isDecompressionRecipe(recipe);
+            var larger = (decompressed ? input : output).copy();
+            var smaller = decompressed ? output.copy() : input.copyWithCount(ingredients.size());
+
+            var override = new CompressionOverride(larger, smaller);
+            LOGGER.debug("Found bulk compression override: {}", override);
+            overrides.add(override);
+
+            return true;
         }
 
         return false;
     }
 
-    public record Variant(AEItemKey item, byte factor) {
-        private Variant(Item item, byte factor) {
-            this(AEItemKey.of(item), factor);
-        }
+    /**
+     * Conversely, it may be decided that some items should not be handled by the compression system at all and instead
+     * excluded from any chains. In this case, a value of {@code "NONE"} for a given item within the overrides data map
+     * (or equivalently, the "air" item that this value resolves to) specifies that this item should be excluded.
+     */
+    private static boolean isBlacklisted(ItemStack stack) {
+        return stack.getItemHolder().getData(MEGADataMaps.COMPRESSION_OVERRIDE) == Items.AIR;
     }
 
-    private record Override(Item smaller, Item larger, byte factor) {}
+    static String variantString(ItemStack stack) {
+        var s = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+
+        if (!stack.isComponentsPatchEmpty()) {
+            s += "(*)";
+        }
+
+        return s;
+    }
 }

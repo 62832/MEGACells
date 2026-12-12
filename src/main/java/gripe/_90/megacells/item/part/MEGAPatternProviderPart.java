@@ -24,13 +24,13 @@ public class MEGAPatternProviderPart extends PatternProviderPart {
     private static final ResourceLocation MODEL_BASE = MEGACells.makeId("part/mega_pattern_provider");
 
     @PartModels
-    public static final PartModel MODELS_OFF = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_off"));
+    private static final PartModel MODELS_OFF = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_off"));
 
     @PartModels
-    public static final PartModel MODELS_ON = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_on"));
+    private static final PartModel MODELS_ON = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_on"));
 
     @PartModels
-    public static final PartModel MODELS_HAS_CHANNEL =
+    private static final PartModel MODELS_HAS_CHANNEL =
             new PartModel(MODEL_BASE, AppEng.makeId("part/interface_has_channel"));
 
     public MEGAPatternProviderPart(IPartItem<?> partItem) {
@@ -39,28 +39,22 @@ public class MEGAPatternProviderPart extends PatternProviderPart {
 
     @Override
     public PatternProviderLogic createLogic() {
-        return MEGAPatternProviderBlock.createLogic(this.getMainNode(), this);
+        return MEGAPatternProviderBlock.createLogic(getMainNode(), this);
     }
 
     @Override
     public void openMenu(Player player, MenuHostLocator locator) {
-        MenuOpener.open(MEGAMenus.MEGA_PATTERN_PROVIDER, player, locator);
+        MenuOpener.open(MEGAMenus.MEGA_PATTERN_PROVIDER.get(), player, locator);
     }
 
     @Override
     public void returnToMainMenu(Player player, ISubMenu subMenu) {
-        MenuOpener.returnTo(MEGAMenus.MEGA_PATTERN_PROVIDER, player, subMenu.getLocator());
+        MenuOpener.returnTo(MEGAMenus.MEGA_PATTERN_PROVIDER.get(), player, subMenu.getLocator());
     }
 
     @Override
     public IPartModel getStaticModels() {
-        if (isActive() && isPowered()) {
-            return MODELS_HAS_CHANNEL;
-        } else if (isPowered()) {
-            return MODELS_ON;
-        } else {
-            return MODELS_OFF;
-        }
+        return isPowered() ? isActive() ? MODELS_HAS_CHANNEL : MODELS_ON : MODELS_OFF;
     }
 
     @Override

@@ -49,7 +49,7 @@
       "faces": {
         "down": {
           "cullface": "north",
-          "texture": "#cell",
+          "texture": "#tier",
           "uv": [
             6.0,
             0.0,
@@ -59,7 +59,7 @@
         },
         "north": {
           "cullface": "north",
-          "texture": "#cell",
+          "texture": "#tier",
           "uv": [
             0.0,
             0.0,
@@ -69,7 +69,7 @@
         },
         "up": {
           "cullface": "north",
-          "texture": "#cell",
+          "texture": "#tier",
           "uv": [
             6.0,
             0.0,
@@ -91,7 +91,8 @@
     }
   ],
   "textures": {
-    "cell": "megacells:block/drive/cells/mega_item_cell",
-    "particle": "megacells:block/drive/cells/mega_item_cell"
+    "cell": "megacells:block/drive/cells/standard_cell",
+    "particle": "megacells:block/drive/cells/standard_cell",
+    "tier": "megacells:block/drive/cells/standard_cell_tiers"
   }
 }

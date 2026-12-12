@@ -23,13 +23,13 @@ public class MEGAInterfacePart extends InterfacePart {
     private static final ResourceLocation MODEL_BASE = MEGACells.makeId("part/mega_interface");
 
     @PartModels
-    public static final PartModel MODELS_OFF = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_off"));
+    private static final PartModel MODELS_OFF = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_off"));
 
     @PartModels
-    public static final PartModel MODELS_ON = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_on"));
+    private static final PartModel MODELS_ON = new PartModel(MODEL_BASE, AppEng.makeId("part/interface_on"));
 
     @PartModels
-    public static final PartModel MODELS_HAS_CHANNEL =
+    private static final PartModel MODELS_HAS_CHANNEL =
             new PartModel(MODEL_BASE, AppEng.makeId("part/interface_has_channel"));
 
     public MEGAInterfacePart(IPartItem<?> partItem) {
@@ -43,23 +43,17 @@ public class MEGAInterfacePart extends InterfacePart {
 
     @Override
     public void openMenu(Player player, MenuHostLocator locator) {
-        MenuOpener.open(MEGAMenus.MEGA_INTERFACE, player, locator);
+        MenuOpener.open(MEGAMenus.MEGA_INTERFACE.get(), player, locator);
     }
 
     @Override
     public void returnToMainMenu(Player player, ISubMenu subMenu) {
-        MenuOpener.open(MEGAMenus.MEGA_INTERFACE, player, subMenu.getLocator());
+        MenuOpener.open(MEGAMenus.MEGA_INTERFACE.get(), player, subMenu.getLocator());
     }
 
     @Override
     public IPartModel getStaticModels() {
-        if (isActive() && isPowered()) {
-            return MODELS_HAS_CHANNEL;
-        } else if (isPowered()) {
-            return MODELS_ON;
-        } else {
-            return MODELS_OFF;
-        }
+        return isPowered() ? isActive() ? MODELS_HAS_CHANNEL : MODELS_ON : MODELS_OFF;
     }
 
     @Override

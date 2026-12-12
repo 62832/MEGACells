@@ -1,5 +1,6 @@
 package gripe._90.megacells.datagen;
 
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import org.jetbrains.annotations.NotNull;
@@ -15,11 +16,10 @@ import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
+import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 
 import appeng.api.util.AEColor;
 import appeng.core.definitions.AEBlocks;
@@ -29,16 +29,19 @@ import appeng.core.definitions.BlockDefinition;
 import appeng.core.definitions.ItemDefinition;
 import appeng.datagen.providers.tags.ConventionTags;
 import appeng.items.storage.StorageTier;
+import appeng.recipes.game.CraftingUnitTransformRecipe;
+import appeng.recipes.game.StorageCellDisassemblyRecipe;
 import appeng.recipes.handlers.InscriberProcessType;
 import appeng.recipes.handlers.InscriberRecipeBuilder;
 import appeng.recipes.transform.TransformCircumstance;
 import appeng.recipes.transform.TransformRecipeBuilder;
 
-import mekanism.common.registries.MekanismBlocks;
-import mekanism.common.registries.MekanismItems;
-import mekanism.generators.common.registries.GeneratorsBlocks;
-
 import gripe._90.megacells.MEGACells;
+import gripe._90.megacells.datagen.integration.AppBotIntegrationData;
+import gripe._90.megacells.datagen.integration.AppMekIntegrationData;
+import gripe._90.megacells.datagen.integration.AppSoulIntegrationData;
+import gripe._90.megacells.datagen.integration.AppliedEIntegrationData;
+import gripe._90.megacells.datagen.integration.ArsEngIntegrationData;
 import gripe._90.megacells.definition.MEGABlocks;
 import gripe._90.megacells.definition.MEGAItems;
 import gripe._90.megacells.definition.MEGATags;
@@ -52,33 +55,52 @@ public class MEGARecipeProvider extends RecipeProvider {
     @Override
     protected void buildRecipes(@NotNull RecipeOutput output) {
         // spotless:off
-        component(output, MEGAItems.TIER_1M, StorageTier.SIZE_256K, AEItems.SKY_DUST.asItem(), null);
-        component(output, MEGAItems.TIER_4M, MEGAItems.TIER_1M, null, ConventionTags.ENDER_PEARL_DUST);
-        component(output, MEGAItems.TIER_16M, MEGAItems.TIER_4M, null, ConventionTags.ENDER_PEARL_DUST);
-        component(output, MEGAItems.TIER_64M, MEGAItems.TIER_16M, AEItems.MATTER_BALL.asItem(), null);
-        component(output, MEGAItems.TIER_256M, MEGAItems.TIER_64M, AEItems.MATTER_BALL.asItem(), null);
+        component(output, MEGAItems.TIER_1M, StorageTier.SIZE_256K, Ingredient.of(AEItems.SKY_DUST.asItem()));
+        component(output, MEGAItems.TIER_4M, MEGAItems.TIER_1M, Ingredient.of(ConventionTags.ENDER_PEARL_DUST));
+        component(output, MEGAItems.TIER_16M, MEGAItems.TIER_4M, Ingredient.of(ConventionTags.ENDER_PEARL_DUST));
+        component(output, MEGAItems.TIER_64M, MEGAItems.TIER_16M, Ingredient.of(AEItems.MATTER_BALL.asItem()));
+        component(output, MEGAItems.TIER_256M, MEGAItems.TIER_64M, Ingredient.of(AEItems.MATTER_BALL.asItem()));
 
-        housing(output, MEGAItems.MEGA_ITEM_CELL_HOUSING, MEGATags.SKY_STEEL_INGOT);
-        housing(output, MEGAItems.MEGA_FLUID_CELL_HOUSING, MEGATags.SKY_BRONZE_INGOT);
-        housing(Addons.APPMEK.conditionalRecipe(output), MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, MEGATags.SKY_OSMIUM_INGOT);
+        housing(output, MEGAItems.MEGA_ITEM_CELL_HOUSING, Ingredient.of(MEGATags.SKY_STEEL_INGOT));
+        housing(output, MEGAItems.MEGA_FLUID_CELL_HOUSING, Ingredient.of(MEGATags.SKY_BRONZE_INGOT));
+        housing(conditional(output, Addons.APPMEK), MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, Ingredient.of(MEGATags.SKY_OSMIUM_INGOT));
+        housing(conditional(output, Addons.APPEX), MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING, Ingredient.of(Items.EXPERIENCE_BOTTLE));
 
-        cell(output, MEGAItems.ITEM_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_ITEM_CELL_HOUSING, MEGATags.SKY_STEEL_INGOT);
-        cell(output, MEGAItems.ITEM_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_ITEM_CELL_HOUSING, MEGATags.SKY_STEEL_INGOT);
-        cell(output, MEGAItems.ITEM_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_ITEM_CELL_HOUSING, MEGATags.SKY_STEEL_INGOT);
-        cell(output, MEGAItems.ITEM_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_ITEM_CELL_HOUSING, MEGATags.SKY_STEEL_INGOT);
-        cell(output, MEGAItems.ITEM_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_ITEM_CELL_HOUSING, MEGATags.SKY_STEEL_INGOT);
+        cell(output, MEGAItems.ITEM_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_ITEM_CELL_HOUSING, Ingredient.of(MEGATags.SKY_STEEL_INGOT));
+        cell(output, MEGAItems.ITEM_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_ITEM_CELL_HOUSING, Ingredient.of(MEGATags.SKY_STEEL_INGOT));
+        cell(output, MEGAItems.ITEM_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_ITEM_CELL_HOUSING, Ingredient.of(MEGATags.SKY_STEEL_INGOT));
+        cell(output, MEGAItems.ITEM_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_ITEM_CELL_HOUSING, Ingredient.of(MEGATags.SKY_STEEL_INGOT));
+        cell(output, MEGAItems.ITEM_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_ITEM_CELL_HOUSING, Ingredient.of(MEGATags.SKY_STEEL_INGOT));
 
-        cell(output, MEGAItems.FLUID_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_FLUID_CELL_HOUSING, MEGATags.SKY_BRONZE_INGOT);
-        cell(output, MEGAItems.FLUID_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_FLUID_CELL_HOUSING, MEGATags.SKY_BRONZE_INGOT);
-        cell(output, MEGAItems.FLUID_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_FLUID_CELL_HOUSING, MEGATags.SKY_BRONZE_INGOT);
-        cell(output, MEGAItems.FLUID_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_FLUID_CELL_HOUSING, MEGATags.SKY_BRONZE_INGOT);
-        cell(output, MEGAItems.FLUID_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_FLUID_CELL_HOUSING, MEGATags.SKY_BRONZE_INGOT);
+        cell(output, MEGAItems.FLUID_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_FLUID_CELL_HOUSING, Ingredient.of(MEGATags.SKY_BRONZE_INGOT));
+        cell(output, MEGAItems.FLUID_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_FLUID_CELL_HOUSING, Ingredient.of(MEGATags.SKY_BRONZE_INGOT));
+        cell(output, MEGAItems.FLUID_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_FLUID_CELL_HOUSING, Ingredient.of(MEGATags.SKY_BRONZE_INGOT));
+        cell(output, MEGAItems.FLUID_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_FLUID_CELL_HOUSING, Ingredient.of(MEGATags.SKY_BRONZE_INGOT));
+        cell(output, MEGAItems.FLUID_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_FLUID_CELL_HOUSING, Ingredient.of(MEGATags.SKY_BRONZE_INGOT));
 
-        cell(Addons.APPMEK.conditionalRecipe(output), MEGAItems.CHEMICAL_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, MEGATags.SKY_OSMIUM_INGOT);
-        cell(Addons.APPMEK.conditionalRecipe(output), MEGAItems.CHEMICAL_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, MEGATags.SKY_OSMIUM_INGOT);
-        cell(Addons.APPMEK.conditionalRecipe(output), MEGAItems.CHEMICAL_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, MEGATags.SKY_OSMIUM_INGOT);
-        cell(Addons.APPMEK.conditionalRecipe(output), MEGAItems.CHEMICAL_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, MEGATags.SKY_OSMIUM_INGOT);
-        cell(Addons.APPMEK.conditionalRecipe(output), MEGAItems.CHEMICAL_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, MEGATags.SKY_OSMIUM_INGOT);
+        cell(conditional(output, Addons.APPMEK), MEGAItems.CHEMICAL_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, Ingredient.of(MEGATags.SKY_OSMIUM_INGOT));
+        cell(conditional(output, Addons.APPMEK), MEGAItems.CHEMICAL_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, Ingredient.of(MEGATags.SKY_OSMIUM_INGOT));
+        cell(conditional(output, Addons.APPMEK), MEGAItems.CHEMICAL_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, Ingredient.of(MEGATags.SKY_OSMIUM_INGOT));
+        cell(conditional(output, Addons.APPMEK), MEGAItems.CHEMICAL_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, Ingredient.of(MEGATags.SKY_OSMIUM_INGOT));
+        cell(conditional(output, Addons.APPMEK), MEGAItems.CHEMICAL_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING, Ingredient.of(MEGATags.SKY_OSMIUM_INGOT));
+
+        cell(conditional(output, Addons.APPBOT), MEGAItems.MANA_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        cell(conditional(output, Addons.APPBOT), MEGAItems.MANA_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        cell(conditional(output, Addons.APPBOT), MEGAItems.MANA_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        cell(conditional(output, Addons.APPBOT), MEGAItems.MANA_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        cell(conditional(output, Addons.APPBOT), MEGAItems.MANA_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+
+        cell(conditional(output, Addons.ARSENG), MEGAItems.SOURCE_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        cell(conditional(output, Addons.ARSENG), MEGAItems.SOURCE_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        cell(conditional(output, Addons.ARSENG), MEGAItems.SOURCE_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        cell(conditional(output, Addons.ARSENG), MEGAItems.SOURCE_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        cell(conditional(output, Addons.ARSENG), MEGAItems.SOURCE_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+
+        cell(conditional(output, Addons.APPEX), MEGAItems.EXPERIENCE_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING, Ingredient.of(Items.EXPERIENCE_BOTTLE));
+        cell(conditional(output, Addons.APPEX), MEGAItems.EXPERIENCE_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING, Ingredient.of(Items.EXPERIENCE_BOTTLE));
+        cell(conditional(output, Addons.APPEX), MEGAItems.EXPERIENCE_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING, Ingredient.of(Items.EXPERIENCE_BOTTLE));
+        cell(conditional(output, Addons.APPEX), MEGAItems.EXPERIENCE_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING, Ingredient.of(Items.EXPERIENCE_BOTTLE));
+        cell(conditional(output, Addons.APPEX), MEGAItems.EXPERIENCE_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING, Ingredient.of(Items.EXPERIENCE_BOTTLE));
 
         portable(output, MEGAItems.PORTABLE_ITEM_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_ITEM_CELL_HOUSING);
         portable(output, MEGAItems.PORTABLE_ITEM_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_ITEM_CELL_HOUSING);
@@ -92,11 +114,37 @@ public class MEGARecipeProvider extends RecipeProvider {
         portable(output, MEGAItems.PORTABLE_FLUID_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_FLUID_CELL_HOUSING);
         portable(output, MEGAItems.PORTABLE_FLUID_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_FLUID_CELL_HOUSING);
 
-        portable(Addons.APPMEK.conditionalRecipe(output), MEGAItems.PORTABLE_CHEMICAL_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
-        portable(Addons.APPMEK.conditionalRecipe(output), MEGAItems.PORTABLE_CHEMICAL_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
-        portable(Addons.APPMEK.conditionalRecipe(output), MEGAItems.PORTABLE_CHEMICAL_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
-        portable(Addons.APPMEK.conditionalRecipe(output), MEGAItems.PORTABLE_CHEMICAL_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
-        portable(Addons.APPMEK.conditionalRecipe(output), MEGAItems.PORTABLE_CHEMICAL_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
+        portable(conditional(output, Addons.APPMEK), MEGAItems.PORTABLE_CHEMICAL_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
+        portable(conditional(output, Addons.APPMEK), MEGAItems.PORTABLE_CHEMICAL_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
+        portable(conditional(output, Addons.APPMEK), MEGAItems.PORTABLE_CHEMICAL_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
+        portable(conditional(output, Addons.APPMEK), MEGAItems.PORTABLE_CHEMICAL_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
+        portable(conditional(output, Addons.APPMEK), MEGAItems.PORTABLE_CHEMICAL_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_CHEMICAL_CELL_HOUSING);
+
+        portable(conditional(output, Addons.APPBOT), MEGAItems.PORTABLE_MANA_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        portable(conditional(output, Addons.APPBOT), MEGAItems.PORTABLE_MANA_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        portable(conditional(output, Addons.APPBOT), MEGAItems.PORTABLE_MANA_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        portable(conditional(output, Addons.APPBOT), MEGAItems.PORTABLE_MANA_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+        portable(conditional(output, Addons.APPBOT), MEGAItems.PORTABLE_MANA_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_MANA_CELL_HOUSING);
+
+        portable(conditional(output, Addons.ARSENG), MEGAItems.PORTABLE_SOURCE_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        portable(conditional(output, Addons.ARSENG), MEGAItems.PORTABLE_SOURCE_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        portable(conditional(output, Addons.ARSENG), MEGAItems.PORTABLE_SOURCE_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        portable(conditional(output, Addons.ARSENG), MEGAItems.PORTABLE_SOURCE_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+        portable(conditional(output, Addons.ARSENG), MEGAItems.PORTABLE_SOURCE_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_SOURCE_CELL_HOUSING);
+
+        portable(conditional(output, Addons.APPEX), MEGAItems.PORTABLE_EXPERIENCE_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING);
+        portable(conditional(output, Addons.APPEX), MEGAItems.PORTABLE_EXPERIENCE_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING);
+        portable(conditional(output, Addons.APPEX), MEGAItems.PORTABLE_EXPERIENCE_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING);
+        portable(conditional(output, Addons.APPEX), MEGAItems.PORTABLE_EXPERIENCE_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING);
+        portable(conditional(output, Addons.APPEX), MEGAItems.PORTABLE_EXPERIENCE_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_EXPERIENCE_CELL_HOUSING);
+
+        cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
+        cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
+        cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
+        cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
+        cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
+
+
         // spotless:on
 
         ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, MEGABlocks.SKY_STEEL_BLOCK)
@@ -298,51 +346,62 @@ public class MEGARecipeProvider extends RecipeProvider {
                 .requires(MEGAItems.MEGA_PATTERN_PROVIDER)
                 .unlockedBy("has_cable_mega_pattern_provider", has(MEGAItems.MEGA_PATTERN_PROVIDER))
                 .save(output, MEGACells.makeId("network/mega_pattern_provider_block"));
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, MEGAItems.MEGA_EMC_INTERFACE)
+                .requires(MEGABlocks.MEGA_EMC_INTERFACE)
+                .unlockedBy("has_mega_emc_interface", has(MEGABlocks.MEGA_EMC_INTERFACE))
+                .save(output, MEGACells.makeId("network/mega_emc_interface_part"));
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, MEGABlocks.MEGA_EMC_INTERFACE)
+                .requires(MEGAItems.MEGA_EMC_INTERFACE)
+                .unlockedBy("has_mega_emc_interface", has(MEGABlocks.MEGA_EMC_INTERFACE))
+                .save(output, MEGACells.makeId("network/mega_emc_interface_block"));
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MEGAItems.RADIOACTIVE_CELL_COMPONENT)
-                .pattern("aba")
-                .pattern("cdc")
-                .pattern("aea")
-                .define('a', AEItems.SKY_DUST)
-                .define('b', MEGAItems.ACCUMULATION_PROCESSOR)
-                .define('c', MekanismBlocks.RADIOACTIVE_WASTE_BARREL)
-                .define('d', AEBlocks.QUARTZ_VIBRANT_GLASS)
-                .define('e', AEItems.CELL_COMPONENT_256K)
-                .unlockedBy("has_cell_component_256k", has(AEItems.CELL_COMPONENT_256K))
-                .unlockedBy("has_waste_barrel", has(MekanismBlocks.RADIOACTIVE_WASTE_BARREL))
-                .save(Addons.APPMEK.conditionalRecipe(output), MEGACells.makeId("crafting/radioactive_cell_component"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MEGAItems.CELL_DOCK)
+                .pattern("ICI")
+                .pattern(" # ")
+                .define('I', ConventionTags.IRON_INGOT)
+                .define('C', ConventionTags.COPPER_INGOT)
+                .define('#', ConventionTags.GLASS_CABLE)
+                .unlockedBy("has_glass_cable", has(ConventionTags.GLASS_CABLE))
+                .save(output, MEGACells.makeId("network/cell_dock"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MEGAItems.PORTABLE_CELL_WORKBENCH)
+                .pattern("W")
+                .pattern("S")
+                .pattern("C")
+                .define('W', AEBlocks.CELL_WORKBENCH)
+                .define('S', AEItems.SINGULARITY)
+                .define('C', MEGAItems.MEGA_ITEM_CELL_HOUSING)
+                .unlockedBy("has_cell_workbench", has(AEBlocks.CELL_WORKBENCH))
+                .save(output, MEGACells.makeId("network/portable_cell_workbench"));
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MEGAItems.RADIOACTIVE_CHEMICAL_CELL)
-                .pattern("aba")
-                .pattern("bcb")
-                .pattern("ded")
-                .define('a', GeneratorsBlocks.REACTOR_GLASS)
-                .define('b', AEItems.SKY_DUST)
-                .define('c', MEGAItems.RADIOACTIVE_CELL_COMPONENT)
-                .define('d', MekanismItems.HDPE_SHEET)
-                .define('e', MekanismItems.POLONIUM_PELLET)
-                .unlockedBy("has_radioactive_cell_component", has(MEGAItems.RADIOACTIVE_CELL_COMPONENT))
-                .save(
-                        Addons.APPMEK.conditionalRecipe(output),
-                        MEGACells.makeId("cells/standard/radioactive_chemical_cell"));
-    }
-
-    private static void component(
-            RecipeOutput output, StorageTier tier, StorageTier preceding, ItemLike binderItem, TagKey<Item> binderTag) {
-        var precedingComponent = preceding.componentSupplier().get();
-        var recipe = ShapedRecipeBuilder.shaped(
-                        RecipeCategory.MISC, tier.componentSupplier().get())
-                .pattern("aba")
-                .pattern("cdc")
-                .pattern("aca");
-
-        if (binderItem != null) {
-            recipe.define('a', binderItem);
-        } else if (binderTag != null) {
-            recipe.define('a', binderTag);
+        if (Addons.APPMEK.isLoaded()) {
+            AppMekIntegrationData.recipes(output);
         }
 
-        recipe.define('b', MEGAItems.ACCUMULATION_PROCESSOR)
+        if (Addons.APPBOT.isLoaded()) {
+            AppBotIntegrationData.recipes(output);
+        }
+
+        if (Addons.ARSENG.isLoaded()) {
+            ArsEngIntegrationData.recipes(output);
+        }
+
+        if (Addons.APPLIEDE.isLoaded()) {
+            AppliedEIntegrationData.recipes(output);
+        }
+
+        if (Addons.APPLIEDSOUL.isLoaded()) {
+            AppSoulIntegrationData.recipes(output);
+        }
+    }
+
+    private static void component(RecipeOutput output, StorageTier tier, StorageTier preceding, Ingredient binder) {
+        var precedingComponent = preceding.componentSupplier().get();
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, tier.componentSupplier().get())
+                .pattern("aba")
+                .pattern("cdc")
+                .pattern("aca")
+                .define('a', binder)
+                .define('b', MEGAItems.ACCUMULATION_PROCESSOR)
                 .define('c', precedingComponent)
                 .define('d', AEBlocks.QUARTZ_VIBRANT_GLASS)
                 .unlockedBy("has_accumulation_processor", has(MEGAItems.ACCUMULATION_PROCESSOR))
@@ -360,7 +419,7 @@ public class MEGARecipeProvider extends RecipeProvider {
                                         .getPath()));
     }
 
-    private static void housing(RecipeOutput output, ItemDefinition<?> housing, TagKey<Item> housingMaterial) {
+    private static void housing(RecipeOutput output, ItemDefinition<?> housing, Ingredient housingMaterial) {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, housing)
                 .pattern("aba")
                 .pattern("b b")
@@ -380,6 +439,10 @@ public class MEGARecipeProvider extends RecipeProvider {
                 .unlockedBy("has_" + component.id().getPath(), has(component))
                 .unlockedBy("has_" + housing.id().getPath(), has(housing))
                 .save(output, MEGACells.makeId("cells/standard/" + cell.id().getPath() + "_with_housing"));
+        output.accept(
+                MEGACells.makeId("cells/standard/" + cell.id().getPath() + "_disassembly"),
+                new StorageCellDisassemblyRecipe(cell.asItem(), List.of(component.stack(), housing.stack())),
+                null);
     }
 
     private static void cell(
@@ -387,7 +450,7 @@ public class MEGARecipeProvider extends RecipeProvider {
             ItemDefinition<?> cell,
             ItemDefinition<?> component,
             ItemDefinition<?> housing,
-            TagKey<Item> housingMaterial) {
+            Ingredient housingMaterial) {
         ShapedRecipeBuilder.shaped(RecipeCategory.MISC, cell)
                 .pattern("aba")
                 .pattern("bcb")
@@ -412,6 +475,16 @@ public class MEGARecipeProvider extends RecipeProvider {
                 .unlockedBy("has_" + component.id().getPath(), has(component))
                 .unlockedBy("has_dense_energy_cell", has(AEBlocks.DENSE_ENERGY_CELL))
                 .save(output, MEGACells.makeId("cells/portable/" + cell.id().getPath()));
+        output.accept(
+                MEGACells.makeId("cells/portable/" + cell.id().getPath() + "_disassembly"),
+                new StorageCellDisassemblyRecipe(
+                        cell.asItem(),
+                        List.of(
+                                component.stack(),
+                                housing.stack(),
+                                AEBlocks.ME_CHEST.stack(),
+                                AEBlocks.DENSE_ENERGY_CELL.stack())),
+                null);
     }
 
     private static void craftingBlock(RecipeOutput output, BlockDefinition<?> unit, ItemLike part) {
@@ -420,5 +493,13 @@ public class MEGARecipeProvider extends RecipeProvider {
                 .requires(part)
                 .unlockedBy("has_mega_crafting_unit", has(MEGABlocks.MEGA_CRAFTING_UNIT))
                 .save(output, MEGACells.makeId("crafting/" + unit.id().getPath()));
+        output.accept(
+                MEGACells.makeId("crafting/" + unit.id().getPath() + "_disassembly"),
+                new CraftingUnitTransformRecipe(unit.block(), part.asItem()),
+                null);
+    }
+
+    private static RecipeOutput conditional(RecipeOutput output, Addons addon) {
+        return output.withConditions(new ModLoadedCondition(addon.getModId()));
     }
 }

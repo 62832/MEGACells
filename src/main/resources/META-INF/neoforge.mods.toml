@@ -8,6 +8,7 @@ license = "LGPLv3.0"
 
 issueTrackerURL = "https://github.com/62832/MEGACells/issues"
 displayURL = "https://github.com/62832/MEGACells"
+updateJSONURL = "https://mod-manifest.jarva.dev/manifest/curseforge/622112/neoforge"
 
 [[mods]]
 modId = "megacells"
@@ -18,6 +19,7 @@ description = "ME Greater Accumulation Cells - For when kilobytes just won't do.
 [[mixins]]
 config = "megacells.mixins.json"
 
-[[dependencies]]
+[[dependencies.megacells]]
 modId = "ae2"
-versionRange = "[$ae2Version,$ae2VersionEnd)"
+versionRange = "[19.2.15,)"
+ordering = "AFTER"

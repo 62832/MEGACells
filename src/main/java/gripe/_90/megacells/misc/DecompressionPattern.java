@@ -1,12 +1,12 @@
 package gripe._90.megacells.misc;
 
+import java.util.Collections;
 import java.util.List;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -15,41 +15,21 @@ import appeng.api.crafting.IPatternDetails;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
-import appeng.core.definitions.AEItems;
 
 import gripe._90.megacells.definition.MEGAComponents;
 import gripe._90.megacells.definition.MEGAItems;
 
 public class DecompressionPattern implements IPatternDetails {
     private final AEItemKey definition;
-    private final AEItemKey base;
-    private final AEItemKey variant;
-    private final byte factor;
+    private final ItemStack from;
+    private final ItemStack to;
 
-    public DecompressionPattern(AEItemKey definition) {
-        this.definition = definition;
-        var encodedPattern = definition.get(MEGAComponents.ENCODED_DECOMPRESSION_PATTERN);
+    public DecompressionPattern(ItemStack from, ItemStack to) {
+        this.from = from;
+        this.to = to;
 
-        if (encodedPattern == null) {
-            throw new IllegalArgumentException("Given item does not encode a stonecutting pattern: " + definition);
-        } else if (encodedPattern.containsMissingContent()) {
-            throw new IllegalArgumentException("Pattern references missing content");
-        }
-
-        base = AEItemKey.of(encodedPattern.base);
-        variant = AEItemKey.of(encodedPattern.variant);
-        factor = encodedPattern.factor;
-    }
-
-    public DecompressionPattern(AEItemKey base, CompressionService.Variant variant) {
-        this.base = base;
-        this.variant = variant.item();
-        this.factor = variant.factor();
-
-        var definition = new ItemStack(MEGAItems.DECOMPRESSION_PATTERN);
-        definition.set(
-                MEGAComponents.ENCODED_DECOMPRESSION_PATTERN,
-                new Encoded(base.toStack(), variant.item().toStack(), variant.factor()));
+        var definition = new ItemStack(MEGAItems.SKY_STEEL_INGOT);
+        definition.set(MEGAComponents.ENCODED_DECOMPRESSION_PATTERN, new Encoded(from, to));
         this.definition = AEItemKey.of(definition);
     }
 
@@ -60,19 +40,17 @@ public class DecompressionPattern implements IPatternDetails {
 
     @Override
     public IInput[] getInputs() {
-        return new IInput[] {new Input(variant)};
+        return new IInput[] {new Input(from)};
     }
 
     @Override
     public List<GenericStack> getOutputs() {
-        return List.of(new GenericStack(base, factor));
+        return Collections.singletonList(new GenericStack(AEItemKey.of(to), to.getCount()));
     }
 
     @Override
-    public boolean equals(Object obj) {
-        return obj != null
-                && obj.getClass() == getClass()
-                && ((DecompressionPattern) obj).definition.equals(definition);
+    public boolean equals(Object o) {
+        return o != null && o.getClass() == getClass() && ((DecompressionPattern) o).definition.equals(definition);
     }
 
     @Override
@@ -80,10 +58,10 @@ public class DecompressionPattern implements IPatternDetails {
         return definition.hashCode();
     }
 
-    private record Input(AEItemKey input) implements IInput {
+    private record Input(ItemStack stack) implements IInput {
         @Override
         public GenericStack[] getPossibleInputs() {
-            return new GenericStack[] {new GenericStack(input, 1)};
+            return new GenericStack[] {new GenericStack(AEItemKey.of(stack), stack.getCount())};
         }
 
         @Override
@@ -102,24 +80,13 @@ public class DecompressionPattern implements IPatternDetails {
         }
     }
 
-    public record Encoded(ItemStack base, ItemStack variant, byte factor) {
-        public static final Codec<Encoded> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-                        ItemStack.CODEC.fieldOf("base").forGetter(Encoded::base),
-                        ItemStack.CODEC.fieldOf("variant").forGetter(Encoded::variant),
-                        Codec.BYTE.fieldOf("factor").forGetter(Encoded::factor))
-                .apply(builder, Encoded::new));
+    public record Encoded(ItemStack from, ItemStack to) {
+        public static final Codec<Encoded> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                        ItemStack.CODEC.fieldOf("from").forGetter(Encoded::from),
+                        ItemStack.CODEC.fieldOf("to").forGetter(Encoded::to))
+                .apply(instance, Encoded::new));
 
         public static final StreamCodec<RegistryFriendlyByteBuf, Encoded> STREAM_CODEC = StreamCodec.composite(
-                ItemStack.STREAM_CODEC,
-                Encoded::base,
-                ItemStack.STREAM_CODEC,
-                Encoded::variant,
-                ByteBufCodecs.BYTE,
-                Encoded::factor,
-                Encoded::new);
-
-        private boolean containsMissingContent() {
-            return AEItems.MISSING_CONTENT.is(base) || AEItems.MISSING_CONTENT.is(variant);
-        }
+                ItemStack.STREAM_CODEC, Encoded::from, ItemStack.STREAM_CODEC, Encoded::to, Encoded::new);
     }
 }

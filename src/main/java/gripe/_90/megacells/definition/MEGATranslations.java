@@ -5,28 +5,41 @@ import appeng.core.localization.LocalizationEnum;
 import gripe._90.megacells.MEGACells;
 
 public enum MEGATranslations implements LocalizationEnum {
-    AcceleratorThreads("Provides 4 co-processing threads per block.", Type.TOOLTIP),
-    ALot("A lot.", Type.TOOLTIP),
-    Compression("Compression: %s", Type.TOOLTIP),
-    Contains("Contains: %s", Type.TOOLTIP),
-    Disabled("Disabled", Type.TOOLTIP),
-    Empty("Empty", Type.TOOLTIP),
-    Enabled("Enabled", Type.TOOLTIP),
-    FilterChemicalUnsupported("Filter chemical unsupported!", Type.TOOLTIP),
-    MismatchedFilter("Mismatched filter!", Type.TOOLTIP),
-    ModName("MEGA Cells", Type.GUI),
-    NotInstalled("%s not installed.", Type.TOOLTIP),
-    PartitionedFor("Partitioned for: %s", Type.TOOLTIP),
-    ProcessingOnly("Supports processing patterns only.", Type.TOOLTIP),
-    Quantity("Quantity: %s", Type.TOOLTIP),
-    NotPartitioned("Not Partitioned", Type.TOOLTIP);
+    AcceleratorThreads("Provides 4 co-processing threads per block."),
+    ALot("A lot."),
+    ClassicCellColours("MEGA: Classic Cell Colours", "pack"),
+    ClassicCellColoursDesc("Old red-purple colours for both AE2 and MEGA cell tiers.", "pack"),
+    Compression("Compression: %s"),
+    CompressionCutoff("Bulk Compression Cutoff"),
+    Cutoff("Cutoff: %s"),
+    Contains("Contains: %s"),
+    ContainsTraceUnits("Contains trace units!"),
+    Disabled("Disabled"),
+    Empty("Empty"),
+    Enabled("Enabled"),
+    FilterChemicalUnsupported("Filter chemical unsupported!"),
+    MismatchedFilter("Mismatched filter! (%s)"),
+    ModName("MEGA Cells", "gui"),
+    NotInstalled("%s not installed."),
+    NotYetAvailable("Not yet available."),
+    PartitionedFor("Partitioned for: %s"),
+    ProcessingOnly("Supports processing patterns only."),
+    Quantity("Quantity: %s"),
+    NotPartitioned("Not Partitioned"),
+    TraceUnits("Trace Units: %s (%s)"),
+    WorkbenchCell("Cell:"),
+    WorkbenchConfig("Config:");
 
     private final String englishText;
-    private final Type type;
+    private final String root;
 
-    MEGATranslations(String englishText, Type type) {
+    MEGATranslations(String englishText, String root) {
         this.englishText = englishText;
-        this.type = type;
+        this.root = root;
+    }
+
+    MEGATranslations(String englishText) {
+        this(englishText, "gui.tooltips");
     }
 
     @Override
@@ -36,17 +49,6 @@ public enum MEGATranslations implements LocalizationEnum {
 
     @Override
     public String getTranslationKey() {
-        return String.format("%s.%s.%s", type.root, MEGACells.MODID, name());
-    }
-
-    private enum Type {
-        GUI("gui"),
-        TOOLTIP("gui.tooltips");
-
-        private final String root;
-
-        Type(String root) {
-            this.root = root;
-        }
+        return String.format("%s.%s.%s", root, MEGACells.MODID, name());
     }
 }

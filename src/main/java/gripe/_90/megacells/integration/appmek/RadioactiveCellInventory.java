@@ -23,7 +23,7 @@ import gripe._90.megacells.definition.MEGAConfig;
 
 public class RadioactiveCellInventory implements StorageCell {
     static final int MAX_BYTES = 256;
-    private static final long MAX_MB = (long) MAX_BYTES * MekanismKeyType.TYPE.getAmountPerByte();
+    private static final int MAX_MB = MAX_BYTES * MekanismKeyType.TYPE.getAmountPerByte();
 
     private final ISaveProvider container;
     private final ItemStack stack;
@@ -132,8 +132,8 @@ public class RadioactiveCellInventory implements StorageCell {
     @Override
     public long extract(AEKey what, long amount, Actionable mode, IActionSource source) {
         var extractAmount = Math.min(Integer.MAX_VALUE, amount);
+        var currentCount = chemAmount;
 
-        var currentCount = this.chemAmount;
         if (chemAmount > 0 && Objects.equals(storedChemical, what)) {
             if (extractAmount >= currentCount) {
                 if (mode == Actionable.MODULATE) {
@@ -161,7 +161,6 @@ public class RadioactiveCellInventory implements StorageCell {
         if (container != null) {
             container.saveChanges();
         } else {
-            // if there is no ISaveProvider, store to NBT immediately
             persist();
         }
     }

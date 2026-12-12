@@ -1,12 +1,8 @@
 package gripe._90.megacells.item.cell;
 
-import static gripe._90.megacells.definition.MEGAItems.COMPRESSION_CARD;
-
 import java.math.BigInteger;
-import java.util.Collections;
-import java.util.Set;
-
-import it.unimi.dsi.fastutil.objects.ObjectLinkedOpenHashSet;
+import java.util.List;
+import java.util.Map;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -22,13 +18,11 @@ import appeng.api.storage.cells.ISaveProvider;
 import appeng.api.storage.cells.StorageCell;
 
 import gripe._90.megacells.definition.MEGAComponents;
+import gripe._90.megacells.definition.MEGAItems;
 import gripe._90.megacells.misc.CompressionChain;
 import gripe._90.megacells.misc.CompressionService;
-import gripe._90.megacells.misc.DecompressionPattern;
 
 public class BulkCellInventory implements StorageCell {
-    private static final long STACK_LIMIT = (long) Math.pow(2, 42);
-
     private final ISaveProvider container;
     private final ItemStack stack;
 
@@ -36,10 +30,14 @@ public class BulkCellInventory implements StorageCell {
     private final AEItemKey filterItem;
 
     private final boolean compressionEnabled;
-    private final CompressionChain compressionChain;
-    private final Set<IPatternDetails> decompressionPatterns;
+    private CompressionChain compressionChain;
     private BigInteger unitCount;
-    private final BigInteger unitFactor;
+    private BigInteger unitFactor;
+    private int compressionCutoff;
+
+    private Map<AEItemKey, Long> compressedStacks;
+    private boolean needsStackUpdate;
+    private List<IPatternDetails> decompressionPatterns;
 
     private boolean isPersisted = true;
 
@@ -49,29 +47,32 @@ public class BulkCellInventory implements StorageCell {
 
         var cell = (BulkCellItem) stack.getItem();
         filterItem = (AEItemKey) cell.getConfigInventory(stack).getKey(0);
+        compressionEnabled = cell.getUpgrades(stack).isInstalled(MEGAItems.COMPRESSION_CARD);
 
         storedItem = (AEItemKey) stack.get(MEGAComponents.BULK_CELL_ITEM);
         unitCount = stack.getOrDefault(MEGAComponents.BULK_CELL_UNIT_COUNT, BigInteger.ZERO);
 
-        compressionEnabled = cell.getUpgrades(stack).isInstalled(COMPRESSION_CARD);
-        compressionChain = CompressionService.INSTANCE
-                .getChain(storedItem != null ? storedItem : filterItem)
-                .orElseGet(CompressionChain::new);
-        decompressionPatterns = generateDecompressionPatterns();
-        unitFactor = compressionChain.unitFactor(storedItem != null ? storedItem : filterItem);
+        var determiningItem = storedItem != null ? storedItem : filterItem;
+        compressionChain = CompressionService.getChain(determiningItem);
 
-        // Check newly-calculated factor against what's already recorded in order to adjust for a compression chain that
-        // has changed from the left of the stored item
+        unitFactor = compressionChain.unitFactor(determiningItem);
         var recordedFactor = stack.getOrDefault(MEGAComponents.BULK_CELL_UNIT_FACTOR, unitFactor);
 
         if (!unitFactor.equals(recordedFactor)) {
             unitCount = unitCount.multiply(unitFactor).divide(recordedFactor);
-            saveChanges();
+            stack.set(MEGAComponents.BULK_CELL_UNIT_COUNT, unitCount);
+            stack.set(MEGAComponents.BULK_CELL_UNIT_FACTOR, unitFactor);
         }
-    }
 
-    private long clampedLong(BigInteger toClamp, long limit) {
-        return toClamp.min(BigInteger.valueOf(limit)).longValue();
+        if (determiningItem == null && stack.has(MEGAComponents.BULK_CELL_COMPRESSION_CUTOFF)) {
+            stack.remove(MEGAComponents.BULK_CELL_COMPRESSION_CUTOFF);
+        }
+
+        int maxCutoff = Math.max(0, compressionChain.size() - 1);
+        int recordedCutoff = stack.getOrDefault(MEGAComponents.BULK_CELL_COMPRESSION_CUTOFF, maxCutoff);
+        compressionCutoff = recordedCutoff < 0 ? maxCutoff : Math.min(recordedCutoff, maxCutoff);
+
+        compressedStacks = compressionChain.initStacks(unitCount, compressionCutoff, determiningItem);
     }
 
     @Override
@@ -80,54 +81,70 @@ public class BulkCellInventory implements StorageCell {
             return CellState.EMPTY;
         }
 
-        if (!storedItem.equals(filterItem)) {
+        if (isFilterMismatched()) {
             return CellState.FULL;
         }
 
         return CellState.NOT_EMPTY;
     }
 
-    public AEItemKey getStoredItem() {
+    AEItemKey getStoredItem() {
         return storedItem;
     }
 
-    public long getStoredQuantity() {
-        return clampedLong(unitCount.divide(unitFactor), Long.MAX_VALUE);
+    long getStoredQuantity() {
+        return CompressionChain.clamp(unitCount.divide(unitFactor), Long.MAX_VALUE);
     }
 
-    public AEItemKey getFilterItem() {
+    AEItemKey getFilterItem() {
         return filterItem;
+    }
+
+    private boolean isFilterMismatched() {
+        if (storedItem == null) {
+            return false;
+        }
+
+        if (storedItem.equals(filterItem)) {
+            return false;
+        }
+
+        if (filterItem == null) {
+            return true;
+        }
+
+        if (compressionChain.containsVariant(filterItem)) {
+            storedItem = filterItem;
+            unitFactor = compressionChain.unitFactor(storedItem);
+            saveChanges();
+            return false;
+        }
+
+        return true;
     }
 
     public boolean isCompressionEnabled() {
         return compressionEnabled;
     }
 
-    public Set<IPatternDetails> getDecompressionPatterns() {
-        return decompressionPatterns;
+    public boolean hasCompressionChain() {
+        return !compressionChain.isEmpty();
     }
 
-    private Set<IPatternDetails> generateDecompressionPatterns() {
-        if (!compressionEnabled || compressionChain.isEmpty()) {
-            return Set.of();
+    long getTraceUnits() {
+        return CompressionChain.clamp(unitCount.remainder(unitFactor), Long.MAX_VALUE);
+    }
+
+    public List<IPatternDetails> getDecompressionPatterns() {
+        if (filterItem == null || !compressionEnabled || !hasCompressionChain() || isFilterMismatched()) {
+            return List.of();
         }
 
-        var decompressionChain = new CompressionChain();
-        decompressionChain.addAll(compressionChain);
-        Collections.reverse(decompressionChain);
-
-        var patterns = new ObjectLinkedOpenHashSet<IPatternDetails>();
-
-        for (var variant : decompressionChain) {
-            if (variant == decompressionChain.getLast()) {
-                continue;
-            }
-
-            var decompressed = decompressionChain.get(decompressionChain.indexOf(variant) + 1);
-            patterns.add(new DecompressionPattern(decompressed.item(), variant));
+        if (decompressionPatterns == null) {
+            decompressionPatterns = compressionChain.getDecompressionPatterns(compressionCutoff);
         }
 
-        return Collections.unmodifiableSet(patterns);
+        return decompressionPatterns;
     }
 
     @Override
@@ -141,15 +158,11 @@ public class BulkCellInventory implements StorageCell {
             return 0;
         }
 
-        if (filterItem == null || (storedItem != null && !filterItem.equals(storedItem))) {
+        if (isFilterMismatched()) {
             return 0;
         }
 
-        if (!compressionEnabled && !what.equals(filterItem)) {
-            return 0;
-        }
-
-        if (compressionEnabled && !what.equals(filterItem) && !compressionChain.containsVariant(item)) {
+        if (!item.equals(filterItem) && (!compressionEnabled || !compressionChain.containsVariant(item))) {
             return 0;
         }
 
@@ -163,6 +176,7 @@ public class BulkCellInventory implements StorageCell {
 
             unitCount = unitCount.add(units);
             saveChanges();
+            needsStackUpdate = true;
         }
 
         return amount;
@@ -170,42 +184,40 @@ public class BulkCellInventory implements StorageCell {
 
     @Override
     public long extract(AEKey what, long amount, Actionable mode, IActionSource source) {
-        if (unitCount.signum() < 1 || !(what instanceof AEItemKey item)) {
+        if (storedItem == null || unitCount.signum() < 1 || !(what instanceof AEItemKey item)) {
             return 0;
         }
 
-        if (filterItem == null || (storedItem != null && !filterItem.equals(storedItem))) {
+        if (!compressionChain.containsVariant(item) && !item.equals(storedItem)) {
             return 0;
         }
 
-        if (!compressionEnabled && (unitCount.divide(unitFactor).signum() < 1 || !what.equals(storedItem))) {
-            return 0;
-        }
-
-        if (compressionEnabled && !what.equals(filterItem) && !compressionChain.containsVariant(item)) {
+        if (isFilterMismatched()) {
+            amount = Math.min(amount, getAvailableStacks().get(item));
+        } else if (!compressionEnabled && !item.equals(storedItem)) {
             return 0;
         }
 
         var factor = compressionChain.unitFactor(item);
-        var units = BigInteger.valueOf(amount).multiply(factor);
-        var currentUnitCount = unitCount;
+        var units = BigInteger.valueOf(amount).multiply(factor).min(unitCount);
 
-        if (currentUnitCount.compareTo(units) <= 0) {
-            if (mode == Actionable.MODULATE) {
+        if (mode == Actionable.MODULATE) {
+            unitCount = unitCount.subtract(units).max(BigInteger.ZERO);
+
+            if (unitCount.signum() < 1) {
                 storedItem = null;
-                unitCount = BigInteger.ZERO;
-                saveChanges();
+                var filterChain = CompressionService.getChain(filterItem);
+
+                if (compressionChain != filterChain) {
+                    compressionChain = filterChain;
+                }
             }
 
-            return clampedLong(currentUnitCount.divide(factor), Long.MAX_VALUE);
-        } else {
-            if (mode == Actionable.MODULATE) {
-                unitCount = unitCount.subtract(units);
-                saveChanges();
-            }
-
-            return clampedLong(units.divide(factor), Long.MAX_VALUE);
+            saveChanges();
+            needsStackUpdate = true;
         }
+
+        return CompressionChain.clamp(units.divide(factor), Long.MAX_VALUE);
     }
 
     private void saveChanges() {
@@ -214,7 +226,6 @@ public class BulkCellInventory implements StorageCell {
         if (container != null) {
             container.saveChanges();
         } else {
-            // if there is no ISaveProvider, store to NBT immediately
             persist();
         }
     }
@@ -238,27 +249,50 @@ public class BulkCellInventory implements StorageCell {
         isPersisted = true;
     }
 
+    public void switchCompressionCutoff(boolean backwards) {
+        if (!hasCompressionChain()) {
+            return;
+        }
+
+        var newCutoff = compressionCutoff;
+        newCutoff += (backwards ? 1 : -1);
+        newCutoff %= compressionChain.size();
+        compressionCutoff = newCutoff;
+        stack.set(MEGAComponents.BULK_CELL_COMPRESSION_CUTOFF, compressionCutoff);
+        decompressionPatterns = null;
+    }
+
+    public ItemStack getCutoffItem() {
+        return hasCompressionChain() ? compressionChain.getItem(compressionCutoff) : ItemStack.EMPTY;
+    }
+
+    ItemStack getHighestVariant() {
+        return hasCompressionChain() ? compressionChain.getItem(compressionChain.size() - 1) : ItemStack.EMPTY;
+    }
+
+    ItemStack getLowestVariant() {
+        return hasCompressionChain() ? compressionChain.getItem(0) : ItemStack.EMPTY;
+    }
+
     @Override
     public void getAvailableStacks(KeyCounter out) {
+        if (needsStackUpdate) {
+            var determiningItem = storedItem != null ? storedItem : filterItem;
+            compressedStacks = compressionChain.initStacks(unitCount, compressionCutoff, determiningItem);
+            needsStackUpdate = false;
+        }
+
         if (storedItem != null) {
-            if (compressionEnabled && storedItem.equals(filterItem) && !compressionChain.isEmpty()) {
-                var count = unitCount;
-                var chain = compressionChain.lastMultiplierSwapped();
-
-                for (var variant : chain) {
-                    var compressionFactor = BigInteger.valueOf(variant.factor());
-                    var key = variant.item();
-
-                    if (count.divide(compressionFactor).signum() == 1 && variant != chain.getLast()) {
-                        out.add(key, count.remainder(compressionFactor).longValue());
-                        count = count.divide(compressionFactor);
-                    } else {
-                        out.add(key, clampedLong(count, STACK_LIMIT));
-                        break;
-                    }
-                }
+            if (compressionEnabled) {
+                compressedStacks.forEach(out::add);
             } else {
-                out.add(storedItem, clampedLong(unitCount.divide(unitFactor), STACK_LIMIT));
+                out.add(storedItem, CompressionChain.clamp(unitCount.divide(unitFactor), CompressionChain.STACK_LIMIT));
+
+                if (isFilterMismatched()) {
+                    compressedStacks.keySet().stream()
+                            .takeWhile(i -> !storedItem.equals(i))
+                            .forEach(i -> out.add(i, compressedStacks.get(i)));
+                }
             }
         }
     }

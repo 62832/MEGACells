@@ -7,8 +7,7 @@ import net.neoforged.neoforge.data.event.GatherDataEvent;
 
 import gripe._90.megacells.MEGACells;
 
-@SuppressWarnings("unused")
-@EventBusSubscriber(modid = MEGACells.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = MEGACells.MODID, value = Dist.CLIENT)
 public class MEGADataGenerators {
     @SubscribeEvent
     public static void onGatherData(GatherDataEvent event) {
@@ -23,11 +22,16 @@ public class MEGADataGenerators {
         var registries = event.getLookupProvider();
         generator.addProvider(event.includeServer(), new MEGARecipeProvider(output, registries));
         generator.addProvider(event.includeServer(), new MEGALootProvider(output, registries));
+        generator.addProvider(event.includeServer(), new MEGADataMapProvider(output, registries));
 
-        var blockTags = new MEGATagProvider.BlockTags(output, registries, existing);
+        var blockTags = new MEGATagProvider.Blocks(output, registries, existing);
         generator.addProvider(event.includeServer(), blockTags);
         generator.addProvider(
                 event.includeServer(),
-                new MEGATagProvider.ItemTags(output, registries, blockTags.contentsGetter(), existing));
+                new MEGATagProvider.Items(output, registries, blockTags.contentsGetter(), existing));
+
+        generator.addProvider(
+                event.includeClient(),
+                new OverrideModelProvider(generator.getPackOutput("optional_cell_colours"), existing));
     }
 }
