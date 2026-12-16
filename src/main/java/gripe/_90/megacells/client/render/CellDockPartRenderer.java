@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import appeng.api.orientation.BlockOrientation;
 import appeng.api.storage.cells.CellState;
 import appeng.client.api.renderer.parts.PartRenderer;
-import appeng.client.render.AERenderTypes;
 import appeng.client.renderer.blockentity.CellLedRenderer;
 
 import gripe._90.megacells.item.part.CellDockPart;
@@ -71,10 +70,7 @@ public class CellDockPartRenderer implements PartRenderer<CellDockPart, CellDock
         if (state.ledColor != null) {
             poseStack.pushPose();
             poseStack.translate(-5 / 16f, -5 / 16f, 7.01f / 16f);
-            nodes.submitCustomGeometry(
-                    poseStack,
-                    AERenderTypes.STORAGE_CELL_LEDS,
-                    (pose, consumer) -> CellLedRenderer.renderLed(state.ledColor, consumer, pose));
+            CellLedRenderer.submitLed(state.ledColor, poseStack, nodes);
             poseStack.popPose();
         }
 
