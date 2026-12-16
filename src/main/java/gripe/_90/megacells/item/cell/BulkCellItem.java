@@ -148,7 +148,7 @@ public class BulkCellItem extends AEBaseItem implements ICellWorkbenchItem {
 
     @Override
     public FuzzyMode getFuzzyMode(ItemStack itemStack) {
-        return null;
+        return FuzzyMode.IGNORE_ALL;
     }
 
     @Override

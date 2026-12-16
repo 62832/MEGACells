@@ -39,20 +39,21 @@ sourceSets {
         resources.srcDir(file("src/generated/resources"))
     }
 
+    val main = main.get()
+
     // Add-ons that are actually available for 26.1 get their real API on the compile classpath here,
     // and their runtime jar added below purely so `runs` can load them for local testing; the shipped
     // mod jar itself never bundles or requires them (see Addons#isLoaded). The other six don't have
     // Minecraft 26.1 releases yet, so their integration code only ever compiles against last-known
     // 1.21.1 jars (never on the runtime classpath) until each ships its own 26.1 port.
-    val addons = create("addons") {
-        val main = main.get()
+    register("addons") {
         compileClasspath += main.compileClasspath + main.output
         runtimeClasspath += main.runtimeClasspath + main.output
     }
 
     create("data") {
-        compileClasspath += addons.compileClasspath + addons.output
-        runtimeClasspath += addons.runtimeClasspath + addons.output
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
     }
 }
 
@@ -137,13 +138,7 @@ neoForge {
             clientData()
             gameDirectory = file("run/data")
             logLevel = org.slf4j.event.Level.INFO
-            programArguments.addAll(
-                "--mod", modId,
-                "--all",
-                "--output", file("src/generated/resources/").absolutePath,
-                "--existing", main,
-                "--existing", "$main/optional_cell_colours",
-            )
+            programArguments.addAll("--mod", modId, "--all")
             sourceSet = sourceSets.getByName("data")
         }
     }

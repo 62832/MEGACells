@@ -11,6 +11,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.registries.datamaps.RegisterDataMapTypesEvent;
 
 import appeng.api.AECapabilities;
 import appeng.api.features.HotkeyAction;
@@ -53,15 +54,14 @@ public class MEGACells {
         MEGAMenus.DR.register(eventBus);
         MEGAComponents.DR.register(eventBus);
         MEGACreativeTab.DR.register(eventBus);
-        eventBus.addListener(MEGACells::initUpgrades);
+
         eventBus.addListener(MEGACells::initStorageCells);
         eventBus.addListener(MEGACells::initCapabilities);
         eventBus.addListener(MEGACells::initPartCapabilities);
         eventBus.addListener(MEGACells::initPacketHandlers);
-        eventBus.addListener(MEGADataMaps::register);
+        eventBus.addListener(MEGACells::initDataMaps);
 
         CompressionService.init();
-
         container.registerConfig(ModConfig.Type.COMMON, MEGAConfig.SPEC);
     }
 
@@ -69,8 +69,25 @@ public class MEGACells {
         return Identifier.fromNamespaceAndPath(MODID, path);
     }
 
-    private static void initUpgrades(FMLCommonSetupEvent event) {
+    private static void initStorageCells(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            BulkCellItem.registerHandler();
+
+            for (var cell : MEGAItems.getTieredCells()) {
+                if (cell.item().asItem() instanceof AbstractPortableCell portable) {
+                    HotkeyActions.register(
+                            portable,
+                            portable::openFromInventory,
+                            cell.keyType().equals("item")
+                                    ? HotkeyAction.PORTABLE_ITEM_CELL
+                                    : HotkeyAction.PORTABLE_FLUID_CELL);
+                }
+            }
+
+            if (Addons.APPMEK.isLoaded()) {
+                StorageCells.addCellHandler(RadioactiveCellItem.HANDLER);
+            }
+
             var storageCellGroup = GuiText.StorageCells.getTranslationKey();
             var portableCellGroup = GuiText.PortableCells.getTranslationKey();
             var interfaceGroup = GuiText.Interface.getTranslationKey();
@@ -125,27 +142,6 @@ public class MEGACells {
                 if (addon.isLoaded()) {
                     addon.getHelper().initUpgrades();
                 }
-            }
-        });
-    }
-
-    private static void initStorageCells(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            BulkCellItem.registerHandler();
-
-            for (var cell : MEGAItems.getTieredCells()) {
-                if (cell.item().asItem() instanceof AbstractPortableCell portable) {
-                    HotkeyActions.register(
-                            portable,
-                            portable::openFromInventory,
-                            cell.keyType().equals("item")
-                                    ? HotkeyAction.PORTABLE_ITEM_CELL
-                                    : HotkeyAction.PORTABLE_FLUID_CELL);
-                }
-            }
-
-            if (Addons.APPMEK.isLoaded()) {
-                StorageCells.addCellHandler(RadioactiveCellItem.HANDLER);
             }
         });
     }
@@ -208,5 +204,9 @@ public class MEGACells {
                 SyncCompressionChainsPacket.TYPE,
                 SyncCompressionChainsPacket.STREAM_CODEC,
                 CompressionService::syncToClient);
+    }
+
+    private static void initDataMaps(RegisterDataMapTypesEvent event) {
+        event.register(MEGADataMaps.COMPRESSION_OVERRIDE);
     }
 }
