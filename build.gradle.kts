@@ -75,6 +75,9 @@ dependencies {
     "addonsRuntimeOnly"(integration.ifsouls)
     "addonsRuntimeOnly"(integration.soulpliedenergistics)
 
+    compileOnly(integration.ae2things)
+    "addonsRuntimeOnly"(integration.ae2things)
+
     testImplementation(testlibs.junit.jupiter)
     testImplementation(testlibs.assertj)
     testImplementation(testlibs.neoforge.test)

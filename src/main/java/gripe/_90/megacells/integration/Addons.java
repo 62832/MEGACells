@@ -2,6 +2,7 @@ package gripe._90.megacells.integration;
 
 import java.util.function.Supplier;
 
+import gripe._90.megacells.integration.ae2things.AE2ThingsIntegration;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModList;
@@ -29,6 +30,7 @@ public enum Addons {
     APPFLUX("Applied Flux", () -> new AppFluxIntegration()),
     APPLIEDE("AppliedE", () -> new AppliedEIntegration()),
     APPLIEDSOUL("Applied Soul", () -> new AppSoulIntegration()),
+    AE2THINGS("AE2 Things", () -> new AE2ThingsIntegration()),
 // APPELEM("Applied Elemental"),
 ;
 

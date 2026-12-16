@@ -186,6 +186,14 @@ public final class MEGAItems {
         PartModels.registerModels(PartModelsHelper.createModels(MEGAEMCInterfacePart.class));
         return new PartItem<>(p, MEGAEMCInterfacePart.class, MEGAEMCInterfacePart::new);
     }, Addons.APPLIEDE);
+
+    public static final ItemDefinition<?> MEGA_DISK_HOUSING = integrationItem("MEGA DISK Housing", "mega_disk_cell_housing", () -> MaterialItem::new, Addons.AE2THINGS);
+
+    public static final ItemDefinition<?> DISK_DRIVE_1M = integrationCell(TIER_1M, "Disk", Addons.AE2THINGS);
+    public static final ItemDefinition<?> DISK_DRIVE_4M = integrationCell(TIER_4M, "Disk", Addons.AE2THINGS);
+    public static final ItemDefinition<?> DISK_DRIVE_16M = integrationCell(TIER_16M, "Disk", Addons.AE2THINGS);
+    public static final ItemDefinition<?> DISK_DRIVE_64M = integrationCell(TIER_64M, "Disk", Addons.AE2THINGS);
+    public static final ItemDefinition<?> DISK_DRIVE_256M = integrationCell(TIER_256M, "Disk", Addons.AE2THINGS);
     // spotless:on
 
     private static StorageTier tier(int index, ItemDefinition<StorageComponentItem> component) {

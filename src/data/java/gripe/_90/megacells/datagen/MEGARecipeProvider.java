@@ -42,6 +42,7 @@ import gripe._90.megacells.datagen.integration.AppMekIntegrationData;
 import gripe._90.megacells.datagen.integration.AppSoulIntegrationData;
 import gripe._90.megacells.datagen.integration.AppliedEIntegrationData;
 import gripe._90.megacells.datagen.integration.ArsEngIntegrationData;
+import gripe._90.megacells.datagen.integration.AE2ThingsIntegrationData;
 import gripe._90.megacells.definition.MEGABlocks;
 import gripe._90.megacells.definition.MEGAItems;
 import gripe._90.megacells.definition.MEGATags;
@@ -143,6 +144,12 @@ public class MEGARecipeProvider extends RecipeProvider {
         cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
         cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
         cell(conditional(output, Addons.APPLIEDSOUL), MEGAItems.SOUL_CELL_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_SOUL_CELL_HOUSING);
+
+        cell(conditional(output, Addons.AE2THINGS), MEGAItems.DISK_DRIVE_1M, MEGAItems.CELL_COMPONENT_1M, MEGAItems.MEGA_DISK_HOUSING);
+        cell(conditional(output, Addons.AE2THINGS), MEGAItems.DISK_DRIVE_4M, MEGAItems.CELL_COMPONENT_4M, MEGAItems.MEGA_DISK_HOUSING);
+        cell(conditional(output, Addons.AE2THINGS), MEGAItems.DISK_DRIVE_16M, MEGAItems.CELL_COMPONENT_16M, MEGAItems.MEGA_DISK_HOUSING);
+        cell(conditional(output, Addons.AE2THINGS), MEGAItems.DISK_DRIVE_64M, MEGAItems.CELL_COMPONENT_64M, MEGAItems.MEGA_DISK_HOUSING);
+        cell(conditional(output, Addons.AE2THINGS), MEGAItems.DISK_DRIVE_256M, MEGAItems.CELL_COMPONENT_256M, MEGAItems.MEGA_DISK_HOUSING);
 
 
         // spotless:on
@@ -391,6 +398,10 @@ public class MEGARecipeProvider extends RecipeProvider {
 
         if (Addons.APPLIEDSOUL.isLoaded()) {
             AppSoulIntegrationData.recipes(output);
+        }
+
+        if (Addons.AE2THINGS.isLoaded()){
+            AE2ThingsIntegrationData.recipes(output);
         }
     }
 

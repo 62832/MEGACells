@@ -18,6 +18,7 @@ import gripe._90.megacells.datagen.integration.AppExIntegrationData;
 import gripe._90.megacells.datagen.integration.AppMekIntegrationData;
 import gripe._90.megacells.datagen.integration.AppSoulIntegrationData;
 import gripe._90.megacells.datagen.integration.ArsEngIntegrationData;
+import gripe._90.megacells.datagen.integration.AE2ThingsIntegrationData;
 import gripe._90.megacells.integration.Addons;
 
 public class OverrideModelProvider extends ItemModelProvider {
@@ -62,6 +63,11 @@ public class OverrideModelProvider extends ItemModelProvider {
         if (Addons.APPLIEDSOUL.isLoaded()) {
             existingFileHelper.trackGenerated(textureLocation(AppSoulIntegrationData.SOUL_CELL_HOSING), TEXTURE);
             AppSoulIntegrationData.getCells().forEach(c -> cell(c, AppSoulIntegrationData.SOUL_CELL_HOSING));
+        }
+
+        if (Addons.AE2THINGS.isLoaded()) {
+            existingFileHelper.trackGenerated(textureLocation(AE2ThingsIntegrationData.DISK_HOUSING), TEXTURE);
+            AE2ThingsIntegrationData.getCells().forEach(c -> cell(c, AE2ThingsIntegrationData.DISK_HOUSING));
         }
     }
 
