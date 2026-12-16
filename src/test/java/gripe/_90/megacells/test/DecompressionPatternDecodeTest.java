@@ -20,35 +20,45 @@ import gripe._90.megacells.misc.DecompressionPattern;
 @ExtendWith(EphemeralTestServerProvider.class)
 public class DecompressionPatternDecodeTest {
     @Test
-    void decodesRegisteredPatternDefinition(MinecraftServer server) {
-        var original = new DecompressionPattern(new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.IRON_INGOT, 9));
-
-        var decoded = PatternDetailsHelper.decodePattern(original.getDefinition(), server.overworld());
-
+    void testDecodeValidPattern(MinecraftServer server) {
+        var pattern = new DecompressionPattern(new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.IRON_INGOT, 9));
+        var decoded = PatternDetailsHelper.decodePattern(pattern.getDefinition(), server.overworld());
         assertThat(decoded).isInstanceOf(DecompressionPattern.class);
-        assertThat(decoded.getDefinition()).isEqualTo(original.getDefinition());
+        assertThat(decoded.getDefinition()).isEqualTo(pattern.getDefinition());
         assertThat(decoded.getInputs()[0].getPossibleInputs()[0])
-                .isEqualTo(original.getInputs()[0].getPossibleInputs()[0]);
-        assertThat(decoded.getOutputs()).isEqualTo(original.getOutputs());
+                .isEqualTo(pattern.getInputs()[0].getPossibleInputs()[0]);
+        assertThat(decoded.getOutputs()).isEqualTo(pattern.getOutputs());
     }
 
     @Test
-    void ignoresDefinitionsWithoutMegaPatternData(MinecraftServer server) {
+    void testIgnoreNonPattern(MinecraftServer server) {
         var ordinaryItem = new ItemStack(Items.STICK);
-
         assertThat(PatternDetailsHelper.isEncodedPattern(ordinaryItem)).isFalse();
         assertThat(PatternDetailsHelper.decodePattern(AEItemKey.of(ordinaryItem), server.overworld()))
                 .isNull();
     }
 
     @Test
-    void rejectsEmptyPatternInputs(MinecraftServer server) {
-        var malformed = MEGAItems.SKY_STEEL_INGOT.stack();
-        malformed.set(
+    void testIgnoreMalformedPatterns(MinecraftServer server) {
+        var malformed1 = MEGAItems.SKY_STEEL_INGOT.stack();
+        malformed1.set(
                 MEGAComponents.ENCODED_DECOMPRESSION_PATTERN,
                 new DecompressionPattern.Encoded(ItemStack.EMPTY, new ItemStack(Items.IRON_INGOT)));
+        assertThat(PatternDetailsHelper.decodePattern(AEItemKey.of(malformed1), server.overworld()))
+                .isNull();
 
-        assertThat(PatternDetailsHelper.decodePattern(AEItemKey.of(malformed), server.overworld()))
+        var malformed2 = MEGAItems.SKY_STEEL_INGOT.stack();
+        malformed2.set(
+                MEGAComponents.ENCODED_DECOMPRESSION_PATTERN,
+                new DecompressionPattern.Encoded(new ItemStack(Items.IRON_NUGGET, 9), ItemStack.EMPTY));
+        assertThat(PatternDetailsHelper.decodePattern(AEItemKey.of(malformed2), server.overworld()))
+                .isNull();
+
+        var malformed3 = MEGAItems.SKY_STEEL_INGOT.stack();
+        malformed3.set(
+                MEGAComponents.ENCODED_DECOMPRESSION_PATTERN,
+                new DecompressionPattern.Encoded(ItemStack.EMPTY, ItemStack.EMPTY));
+        assertThat(PatternDetailsHelper.decodePattern(AEItemKey.of(malformed3), server.overworld()))
                 .isNull();
     }
 }
