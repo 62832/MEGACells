@@ -79,7 +79,7 @@ run {
             }
 
             create("integration") {
-                version("ae2wtlib", "$maj.3-beta")
+                version("ae2wtlib", "$maj.4-beta")
                 library("ae2wtlib", "de.mari_023", "ae2wtlib").versionRef("ae2wtlib")
                 library("ae2wtlibapi", "de.mari_023", "ae2wtlib_api").versionRef("ae2wtlib")
 

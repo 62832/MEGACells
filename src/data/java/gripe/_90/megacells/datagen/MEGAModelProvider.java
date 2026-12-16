@@ -3,7 +3,6 @@ package gripe._90.megacells.datagen;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
@@ -12,7 +11,6 @@ import com.google.gson.JsonObject;
 import com.mojang.math.Quadrant;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -25,7 +23,6 @@ import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.renderer.block.dispatch.VariantMutator;
 import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.PackOutput;
@@ -58,11 +55,8 @@ import gripe._90.megacells.definition.MEGAItems;
 public class MEGAModelProvider extends ModelProvider {
     private BlockModelGenerators blockModels;
     private ItemModelGenerators itemModels;
-
-    private final PackOutput.PathProvider partModelOutput;
-
-    @Nullable
     private PartModelOutput partModels;
+    private final PackOutput.PathProvider partModelOutput;
 
     public MEGAModelProvider(PackOutput output) {
         super(output, MEGACells.MODID);
@@ -155,7 +149,6 @@ public class MEGAModelProvider extends ModelProvider {
                 ItemModelUtils.plainModel(
                         ModelLocationUtils.getModelLocation(MEGAItems.DECOMPRESSION_MODULE.asItem())));
 
-        Objects.requireNonNull(partModels);
         partModels.staticModel(MEGAItems.CELL_DOCK, MEGAItems.CELL_DOCK.id().withPrefix("part/"));
         partModels.staticModel(
                 MEGAItems.DECOMPRESSION_MODULE,
@@ -278,7 +271,7 @@ public class MEGAModelProvider extends ModelProvider {
         json.addProperty("ambientocclusion", false);
         json.add("textures", textures);
         json.add("elements", elements);
-        rawJson(id, json);
+        blockModels.modelOutput.accept(id, () -> json);
     }
 
     private static JsonObject driveCellElement(String texture, int offset) {
@@ -341,14 +334,13 @@ public class MEGAModelProvider extends ModelProvider {
         });
         blockModels.registerSimpleItemModel(part.asItem(), MEGACells.makeId("item/" + id));
         var baseModel = AppEng.makeId("part/interface");
-        Objects.requireNonNull(partModels)
-                .composite(
-                        part,
-                        new StaticPartModel.Unbaked(MEGACells.makeId("part/" + partName)),
-                        new StatusIndicatorPartModel.Unbaked(
-                                baseModel.withSuffix("_has_channel"),
-                                baseModel.withSuffix("_on"),
-                                baseModel.withSuffix("_off")));
+        partModels.composite(
+                part,
+                new StaticPartModel.Unbaked(MEGACells.makeId("part/" + partName)),
+                new StatusIndicatorPartModel.Unbaked(
+                        baseModel.withSuffix("_has_channel"),
+                        baseModel.withSuffix("_on"),
+                        baseModel.withSuffix("_off")));
     }
 
     private void craftingUnits() {
@@ -369,7 +361,7 @@ public class MEGAModelProvider extends ModelProvider {
 
             blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(craftingBlock)
                     .with(PropertyDispatch.initial(AbstractCraftingUnitBlock.FORMED)
-                            .select(false, plainVariant(unformedModel))
+                            .select(false, BlockModelGenerators.plainVariant(unformedModel))
                             .select(true, MultiVariant.of(formed))));
             blockModels.registerSimpleItemModel(craftingBlock, unformedModel);
         }
@@ -404,7 +396,25 @@ public class MEGAModelProvider extends ModelProvider {
                                 return MultiVariant.of(formed);
                             }
 
-                            return plainVariant(monitorUnformed).with(orient(facing));
+                            return BlockModelGenerators.plainVariant(monitorUnformed)
+                                    .with(
+                                            switch (facing) {
+                                                case DOWN -> VariantMutator.X_ROT.withValue(Quadrant.R180);
+                                                case UP -> VariantMutator.X_ROT.withValue(Quadrant.R0);
+                                                case NORTH -> VariantMutator.X_ROT.withValue(Quadrant.R90);
+                                                case SOUTH ->
+                                                    VariantMutator.X_ROT
+                                                            .withValue(Quadrant.R90)
+                                                            .then(VariantMutator.Y_ROT.withValue(Quadrant.R180));
+                                                case EAST ->
+                                                    VariantMutator.X_ROT
+                                                            .withValue(Quadrant.R90)
+                                                            .then(VariantMutator.Y_ROT.withValue(Quadrant.R90));
+                                                case WEST ->
+                                                    VariantMutator.X_ROT
+                                                            .withValue(Quadrant.R90)
+                                                            .then(VariantMutator.Y_ROT.withValue(Quadrant.R270));
+                                            });
                         })));
     }
 
@@ -423,7 +433,7 @@ public class MEGAModelProvider extends ModelProvider {
 
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(MEGABlocks.MEGA_ENERGY_CELL.block())
                 .with(PropertyDispatch.initial(EnergyCellBlock.ENERGY_STORAGE)
-                        .generate(i -> plainVariant(energyCellModels.get(i)))));
+                        .generate(i -> BlockModelGenerators.plainVariant(energyCellModels.get(i)))));
 
         var entries = new ArrayList<net.minecraft.client.renderer.item.RangeSelectItemModel.Entry>();
         for (var i = 1; i < energyCellModels.size(); i++) {
@@ -458,51 +468,32 @@ public class MEGAModelProvider extends ModelProvider {
                         .generate(pushDirection -> {
                             var forward = pushDirection.getDirection();
                             if (forward == null) {
-                                return plainVariant(normal);
+                                return BlockModelGenerators.plainVariant(normal);
                             }
 
                             // + 90 on X because the default model is oriented UP, while orientation assumes NORTH
                             return switch (forward) {
-                                case DOWN -> plainVariant(oriented).with(xRot(Quadrant.R180));
-                                case UP -> plainVariant(oriented);
-                                case NORTH -> plainVariant(oriented).with(xRot(Quadrant.R90));
+                                case DOWN ->
+                                    BlockModelGenerators.plainVariant(oriented)
+                                            .with(VariantMutator.X_ROT.withValue(Quadrant.R180));
+                                case UP -> BlockModelGenerators.plainVariant(oriented);
+                                case NORTH ->
+                                    BlockModelGenerators.plainVariant(oriented)
+                                            .with(VariantMutator.X_ROT.withValue(Quadrant.R90));
                                 case SOUTH ->
-                                    plainVariant(oriented)
-                                            .with(xRot(Quadrant.R90))
-                                            .with(yRot(Quadrant.R180));
+                                    BlockModelGenerators.plainVariant(oriented)
+                                            .with(VariantMutator.X_ROT.withValue(Quadrant.R90))
+                                            .with(VariantMutator.Y_ROT.withValue(Quadrant.R180));
                                 case EAST ->
-                                    plainVariant(oriented)
-                                            .with(xRot(Quadrant.R90))
-                                            .with(yRot(Quadrant.R90));
+                                    BlockModelGenerators.plainVariant(oriented)
+                                            .with(VariantMutator.X_ROT.withValue(Quadrant.R90))
+                                            .with(VariantMutator.Y_ROT.withValue(Quadrant.R90));
                                 case WEST ->
-                                    plainVariant(oriented)
-                                            .with(xRot(Quadrant.R90))
-                                            .with(yRot(Quadrant.R270));
+                                    BlockModelGenerators.plainVariant(oriented)
+                                            .with(VariantMutator.X_ROT.withValue(Quadrant.R90))
+                                            .with(VariantMutator.Y_ROT.withValue(Quadrant.R270));
                             };
                         })));
-    }
-
-    private static VariantMutator xRot(Quadrant quadrant) {
-        return VariantMutator.X_ROT.withValue(quadrant);
-    }
-
-    private static VariantMutator yRot(Quadrant quadrant) {
-        return VariantMutator.Y_ROT.withValue(quadrant);
-    }
-
-    private static VariantMutator orient(Direction facing) {
-        return switch (facing) {
-            case DOWN -> xRot(Quadrant.R180);
-            case UP -> xRot(Quadrant.R0);
-            case NORTH -> xRot(Quadrant.R90);
-            case SOUTH -> xRot(Quadrant.R90).then(yRot(Quadrant.R180));
-            case EAST -> xRot(Quadrant.R90).then(yRot(Quadrant.R90));
-            case WEST -> xRot(Quadrant.R90).then(yRot(Quadrant.R270));
-        };
-    }
-
-    private static MultiVariant plainVariant(Identifier model) {
-        return BlockModelGenerators.plainVariant(model);
     }
 
     private void rawModel(Identifier id, String parent, Map<String, Identifier> textures) {
@@ -515,10 +506,6 @@ public class MEGAModelProvider extends ModelProvider {
         textures.forEach((slot, texture) -> texturesJson.addProperty(slot, texture.toString()));
         json.add("textures", texturesJson);
 
-        rawJson(id, json);
-    }
-
-    private void rawJson(Identifier id, JsonObject json) {
         blockModels.modelOutput.accept(id, () -> json);
     }
 
