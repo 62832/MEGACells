@@ -1,82 +1,58 @@
 package gripe._90.megacells.datagen;
 
+import java.util.List;
+
 import org.jetbrains.annotations.NotNull;
 
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.ItemLike;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 
 import appeng.core.AppEng;
-import appeng.core.definitions.AEItems;
 
 import gripe._90.megacells.MEGACells;
-import gripe._90.megacells.datagen.integration.AppBotIntegrationData;
-import gripe._90.megacells.datagen.integration.AppExIntegrationData;
-import gripe._90.megacells.datagen.integration.AppMekIntegrationData;
-import gripe._90.megacells.datagen.integration.AppSoulIntegrationData;
-import gripe._90.megacells.datagen.integration.ArsEngIntegrationData;
 import gripe._90.megacells.integration.Addons;
 
 public class OverrideModelProvider extends ItemModelProvider {
+    private static final List<String> TIERS = List.of("1k", "4k", "16k", "64k", "256k");
+
     public OverrideModelProvider(PackOutput output, ExistingFileHelper existing) {
         super(output, MEGACells.MODID, existing);
     }
 
     @Override
     protected void registerModels() {
-        cell(AEItems.ITEM_CELL_1K, AEItems.ITEM_CELL_HOUSING);
-        cell(AEItems.ITEM_CELL_4K, AEItems.ITEM_CELL_HOUSING);
-        cell(AEItems.ITEM_CELL_16K, AEItems.ITEM_CELL_HOUSING);
-        cell(AEItems.ITEM_CELL_64K, AEItems.ITEM_CELL_HOUSING);
-        cell(AEItems.ITEM_CELL_256K, AEItems.ITEM_CELL_HOUSING);
+        cells("item", null);
+        cells("fluid", null);
 
-        cell(AEItems.FLUID_CELL_1K, AEItems.FLUID_CELL_HOUSING);
-        cell(AEItems.FLUID_CELL_4K, AEItems.FLUID_CELL_HOUSING);
-        cell(AEItems.FLUID_CELL_16K, AEItems.FLUID_CELL_HOUSING);
-        cell(AEItems.FLUID_CELL_64K, AEItems.FLUID_CELL_HOUSING);
-        cell(AEItems.FLUID_CELL_256K, AEItems.FLUID_CELL_HOUSING);
+        cells("chemical", Addons.APPMEK);
+        cells("mana", Addons.APPBOT);
+        cells("source", Addons.ARSENG);
+        cells("experience", Addons.APPEX);
+        cells("soul", Addons.APPLIEDSOUL);
 
-        if (Addons.APPMEK.isLoaded()) {
-            existingFileHelper.trackGenerated(textureLocation(AppMekIntegrationData.CHEMICAL_CELL_HOUSING), TEXTURE);
-            AppMekIntegrationData.getCells().forEach(c -> cell(c, AppMekIntegrationData.CHEMICAL_CELL_HOUSING));
-        }
+        var diskHousing = ResourceLocation.fromNamespaceAndPath("ae2things", "item/disk_housing");
+        existingFileHelper.trackGenerated(diskHousing, TEXTURE);
 
-        if (Addons.APPBOT.isLoaded()) {
-            existingFileHelper.trackGenerated(textureLocation(AppBotIntegrationData.MANA_CELL_HOUSING), TEXTURE);
-            AppBotIntegrationData.getCells().forEach(c -> cell(c, AppBotIntegrationData.MANA_CELL_HOUSING));
-        }
-
-        if (Addons.ARSENG.isLoaded()) {
-            existingFileHelper.trackGenerated(textureLocation(ArsEngIntegrationData.SOURCE_CELL_HOUSING), TEXTURE);
-            ArsEngIntegrationData.getCells().forEach(c -> cell(c, ArsEngIntegrationData.SOURCE_CELL_HOUSING));
-        }
-
-        if (Addons.APPEX.isLoaded()) {
-            existingFileHelper.trackGenerated(textureLocation(AppExIntegrationData.EXPERIENCE_CELL_HOUSING), TEXTURE);
-            AppExIntegrationData.getCells().forEach(c -> cell(c, AppExIntegrationData.EXPERIENCE_CELL_HOUSING));
-        }
-
-        if (Addons.APPLIEDSOUL.isLoaded()) {
-            existingFileHelper.trackGenerated(textureLocation(AppSoulIntegrationData.SOUL_CELL_HOSING), TEXTURE);
-            AppSoulIntegrationData.getCells().forEach(c -> cell(c, AppSoulIntegrationData.SOUL_CELL_HOSING));
+        for (var tier : TIERS) {
+            singleTexture("ae2things:disk_drive_" + tier, mcLoc("item/generated"), "layer0", diskHousing)
+                    .texture("layer1", AppEng.makeId("item/storage_cell_led"))
+                    .texture("layer2", AppEng.makeId("item/storage_cell_side_" + tier));
         }
     }
 
-    private void cell(ItemLike cell, ItemLike housing) {
-        var id = BuiltInRegistries.ITEM.getKey(cell.asItem());
-        var tierSuffix = id.getPath().substring(id.getPath().lastIndexOf('_'));
+    private void cells(String keyType, Addons addon) {
+        var namespace = addon == null ? AppEng.MOD_ID : addon.getModId();
 
-        singleTexture(id.toString(), mcLoc("item/generated"), "layer0", textureLocation(housing))
-                .texture("layer1", AppEng.makeId("item/storage_cell_led"))
-                .texture("layer2", AppEng.makeId("item/storage_cell_side" + tierSuffix));
-    }
-
-    private ResourceLocation textureLocation(ItemLike item) {
-        var id = BuiltInRegistries.ITEM.getKey(item.asItem());
-        return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath());
+        for (var tier : TIERS) {
+            var cell = ResourceLocation.fromNamespaceAndPath(namespace, keyType + "_storage_cell_" + tier);
+            var housing = ResourceLocation.fromNamespaceAndPath(namespace, "item/" + keyType + "_cell_housing");
+            existingFileHelper.trackGenerated(housing, TEXTURE);
+            singleTexture(cell.toString(), mcLoc("item/generated"), "layer0", housing)
+                    .texture("layer1", AppEng.makeId("item/storage_cell_led"))
+                    .texture("layer2", AppEng.makeId("item/storage_cell_side_" + tier));
+        }
     }
 
     @NotNull

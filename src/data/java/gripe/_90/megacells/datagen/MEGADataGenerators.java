@@ -1,14 +1,24 @@
 package gripe._90.megacells.datagen;
 
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.loading.DatagenModLoader;
 
 import gripe._90.megacells.MEGACells;
+import gripe._90.megacells.datagen.integration.DummyObjects;
 
-@EventBusSubscriber(modid = MEGACells.MODID, value = Dist.CLIENT)
+@Mod(value = MEGACells.MODID, dist = Dist.CLIENT)
 public class MEGADataGenerators {
+    public MEGADataGenerators(IEventBus eventBus) {
+        if (DatagenModLoader.isRunningDataGen()) {
+            DummyObjects.init(eventBus);
+            eventBus.addListener(MEGADataGenerators::onGatherData);
+        }
+    }
+
     @SubscribeEvent
     public static void onGatherData(GatherDataEvent event) {
         var generator = event.getGenerator();

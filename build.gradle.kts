@@ -42,13 +42,10 @@ dependencies {
     compileOnly(integration.appmek)
     compileOnly(integration.mekanism)
     "addonsRuntimeOnly"(integration.appmek)
-    "dataCompileOnly"(variantOf(integration.mekanism) { classifier("generators") })
     "addonsRuntimeOnly"(variantOf(integration.mekanism) { classifier("all") })
 
     compileOnly(integration.arseng)
     "addonsRuntimeOnly"(integration.arseng)
-
-    "dataCompileOnly"(integration.arsnouveau) { exclude("mezz.jei") }
     "addonsRuntimeOnly"(integration.arsnouveau) { exclude("mezz.jei") }
 
     compileOnly(integration.appflux)
@@ -67,8 +64,6 @@ dependencies {
     "addonsCompileOnly"(integration.botania)
 
     compileOnly(integration.appsoul)
-    "dataCompileOnly"(integration.titanium)
-    "dataCompileOnly"(integration.industrialforegoing)
     "addonsRuntimeOnly"(integration.appsoul)
     "addonsRuntimeOnly"(integration.titanium)
     "addonsRuntimeOnly"(integration.industrialforegoing)

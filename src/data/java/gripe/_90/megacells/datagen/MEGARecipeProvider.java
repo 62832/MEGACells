@@ -37,11 +37,7 @@ import appeng.recipes.transform.TransformCircumstance;
 import appeng.recipes.transform.TransformRecipeBuilder;
 
 import gripe._90.megacells.MEGACells;
-import gripe._90.megacells.datagen.integration.AppBotIntegrationData;
-import gripe._90.megacells.datagen.integration.AppMekIntegrationData;
-import gripe._90.megacells.datagen.integration.AppSoulIntegrationData;
-import gripe._90.megacells.datagen.integration.AppliedEIntegrationData;
-import gripe._90.megacells.datagen.integration.ArsEngIntegrationData;
+import gripe._90.megacells.datagen.integration.DummyObjects;
 import gripe._90.megacells.definition.MEGABlocks;
 import gripe._90.megacells.definition.MEGAItems;
 import gripe._90.megacells.definition.MEGATags;
@@ -202,7 +198,7 @@ public class MEGARecipeProvider extends RecipeProvider {
                 Ingredient.of(ConventionTags.COPPER_INGOT),
                 Ingredient.of(AEBlocks.SKY_STONE_BLOCK));
         TransformRecipeBuilder.transform(
-                output,
+                conditional(output, Addons.APPMEK),
                 MEGACells.makeId("transform/sky_osmium_ingot"),
                 MEGAItems.SKY_OSMIUM_INGOT,
                 2,
@@ -373,25 +369,36 @@ public class MEGARecipeProvider extends RecipeProvider {
                 .unlockedBy("has_cell_workbench", has(AEBlocks.CELL_WORKBENCH))
                 .save(output, MEGACells.makeId("network/portable_cell_workbench"));
 
-        if (Addons.APPMEK.isLoaded()) {
-            AppMekIntegrationData.recipes(output);
-        }
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MEGAItems.RADIOACTIVE_CELL_COMPONENT)
+                .pattern("aba")
+                .pattern("cdc")
+                .pattern("aea")
+                .define('a', AEItems.SKY_DUST)
+                .define('b', MEGAItems.ACCUMULATION_PROCESSOR)
+                .define('c', DummyObjects.RADIOACTIVE_WASTE_BARREL.value())
+                .define('d', AEBlocks.QUARTZ_VIBRANT_GLASS)
+                .define('e', AEItems.CELL_COMPONENT_256K)
+                .unlockedBy("has_cell_component_256k", has(AEItems.CELL_COMPONENT_256K))
+                .unlockedBy("has_waste_barrel", has(DummyObjects.RADIOACTIVE_WASTE_BARREL.value()))
+                .save(conditional(output, Addons.APPMEK), MEGACells.makeId("crafting/radioactive_cell_component"));
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, MEGAItems.RADIOACTIVE_CHEMICAL_CELL)
+                .pattern("aba")
+                .pattern("bcb")
+                .pattern("ded")
+                .define('a', DummyObjects.REACTOR_GLASS.value())
+                .define('b', AEItems.SKY_DUST)
+                .define('c', MEGAItems.RADIOACTIVE_CELL_COMPONENT)
+                .define('d', DummyObjects.HDPE_SHEET.value())
+                .define('e', DummyObjects.POLONIUM_PELLET.value())
+                .unlockedBy("has_radioactive_cell_component", has(MEGAItems.RADIOACTIVE_CELL_COMPONENT))
+                .save(conditional(output, Addons.APPMEK), MEGACells.makeId("cells/standard/radioactive_chemical_cell"));
 
-        if (Addons.APPBOT.isLoaded()) {
-            AppBotIntegrationData.recipes(output);
-        }
-
-        if (Addons.ARSENG.isLoaded()) {
-            ArsEngIntegrationData.recipes(output);
-        }
-
-        if (Addons.APPLIEDE.isLoaded()) {
-            AppliedEIntegrationData.recipes(output);
-        }
-
-        if (Addons.APPLIEDSOUL.isLoaded()) {
-            AppSoulIntegrationData.recipes(output);
-        }
+        ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, MEGABlocks.MEGA_EMC_INTERFACE)
+                .requires(DummyObjects.EMC_INTERFACE.value())
+                .requires(MEGAItems.ACCUMULATION_PROCESSOR)
+                .unlockedBy("has_emc_interface", has(DummyObjects.EMC_INTERFACE.value()))
+                .unlockedBy("has_accumulation_processor", has(MEGAItems.ACCUMULATION_PROCESSOR))
+                .save(conditional(output, Addons.APPLIEDE), MEGACells.makeId("network/mega_emc_interface"));
     }
 
     private static void component(RecipeOutput output, StorageTier tier, StorageTier preceding, Ingredient binder) {
