@@ -12,7 +12,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -48,16 +47,12 @@ public class CompressionService {
     public static void init() {
         GridServices.register(DecompressionService.class, DecompressionService.class);
 
-        NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class, event -> {
-            var server = event.getServer();
-            loadRecipes(server.getRecipeManager(), server.registryAccess());
-        });
-
+        NeoForge.EVENT_BUS.addListener(
+                ServerStartedEvent.class, event -> loadRecipes(event.getServer().getRecipeManager()));
         NeoForge.EVENT_BUS.addListener(OnDatapackSyncEvent.class, event -> {
             // Only rebuild cache in the event of a data pack /reload and not when a new player joins
             if (event.getPlayer() == null) {
-                var server = event.getPlayerList().getServer();
-                loadRecipes(server.getRecipeManager(), server.registryAccess());
+                loadRecipes(event.getPlayerList().getServer().getRecipeManager());
                 PacketDistributor.sendToAllPlayers(new SyncCompressionChainsPacket(chains));
             } else {
                 PacketDistributor.sendToPlayer(event.getPlayer(), new SyncCompressionChainsPacket(chains));
@@ -114,7 +109,7 @@ public class CompressionService {
      * (Re-)Initialises all compression chains upon initial server start-up, and upon any datapack {@code /reload}s in
      * case of any crafting recipes changing which may differ from those used to generate previous chains.
      */
-    private static void loadRecipes(RecipeManager recipeManager, RegistryAccess access) {
+    private static void loadRecipes(RecipeManager recipeManager) {
         // Clear old chain cache in case of the server restarting or recipes being reloaded
         chains.clear();
         cachedChains.clear();
@@ -124,15 +119,15 @@ public class CompressionService {
         var overrides = new ArrayList<CompressionOverride>();
 
         for (var recipe : recipeManager.recipeMap().byType(RecipeType.CRAFTING)) {
-            if (isCompressionRecipe(recipe.value(), access)) {
+            if (isCompressionRecipe(recipe.value())) {
                 compressed.add(recipe.value());
             } else if (isDecompressionRecipe(recipe.value())) {
                 decompressed.add(recipe.value());
             }
         }
 
-        compressed.removeIf(recipe -> isIrreversible(recipe, decompressed, overrides, access));
-        decompressed.removeIf(recipe -> isIrreversible(recipe, compressed, overrides, access));
+        compressed.removeIf(recipe -> isIrreversible(recipe, decompressed, overrides));
+        decompressed.removeIf(recipe -> isIrreversible(recipe, compressed, overrides));
 
         // Keep a copy of the overrides list for logging purposes
         var initialOverrides = List.copyOf(overrides);
@@ -148,7 +143,7 @@ public class CompressionService {
         while (!compressed.isEmpty()) {
             var base = result(compressed.removeFirst()).copy();
             decompressed.removeIf(recipe -> ItemStack.isSameItemSameComponents(base, result(recipe)));
-            chains.add(generateChain(base, compressed, decompressed, overrides, access));
+            chains.add(generateChain(base, compressed, decompressed, overrides));
         }
 
         LOGGER.info(
@@ -167,15 +162,14 @@ public class CompressionService {
             ItemStack baseVariant,
             List<CraftingRecipe> compressed,
             List<CraftingRecipe> decompressed,
-            List<CompressionOverride> overrides,
-            RegistryAccess access) {
+            List<CompressionOverride> overrides) {
         var lowerList = new ArrayList<ItemStack>();
         lowerList.add(baseVariant);
 
         var stackHashes = new ArrayList<Integer>();
         stackHashes.add(ItemStack.hashItemAndComponents(baseVariant));
 
-        for (var lower = getNextVariant(baseVariant, decompressed, overrides, false, access); lower != null; ) {
+        for (var lower = getNextVariant(baseVariant, decompressed, overrides, false); lower != null; ) {
             var stack = lower;
 
             if (stackHashes.contains(ItemStack.hashItemAndComponents(stack))) {
@@ -190,7 +184,7 @@ public class CompressionService {
 
             lowerList.add(stack);
             compressed.removeIf(recipe -> ItemStack.isSameItemSameComponents(stack, result(recipe)));
-            lower = getNextVariant(stack, decompressed, overrides, false, access);
+            lower = getNextVariant(stack, decompressed, overrides, false);
         }
 
         var variantList = new ArrayList<ItemStack>();
@@ -201,7 +195,7 @@ public class CompressionService {
                     .copyWithCount(lowerList.get((i) % lowerList.size()).getCount()));
         }
 
-        for (var higher = getNextVariant(baseVariant, compressed, overrides, true, access); higher != null; ) {
+        for (var higher = getNextVariant(baseVariant, compressed, overrides, true); higher != null; ) {
             if (stackHashes.contains(ItemStack.hashItemAndComponents(higher))) {
                 if (higher.getCount() != 1) {
                     LOGGER.warn(
@@ -215,7 +209,7 @@ public class CompressionService {
             var stack = higher;
             variantList.add(stack);
             decompressed.removeIf(recipe -> ItemStack.isSameItemSameComponents(stack, result(recipe)));
-            higher = getNextVariant(stack, compressed, overrides, true, access);
+            higher = getNextVariant(stack, compressed, overrides, true);
         }
 
         var chain = new CompressionChain(variantList);
@@ -228,11 +222,7 @@ public class CompressionService {
      * recipes given are "compression" or "decompression" recipes.
      */
     private static ItemStack getNextVariant(
-            ItemStack item,
-            List<CraftingRecipe> recipes,
-            List<CompressionOverride> overrides,
-            boolean compressed,
-            RegistryAccess access) {
+            ItemStack item, List<CraftingRecipe> recipes, List<CompressionOverride> overrides, boolean compressed) {
         for (var override : overrides) {
             if (compressed && ItemStack.isSameItemSameComponents(override.smaller(), item)) {
                 overrides.remove(override);
@@ -275,7 +265,7 @@ public class CompressionService {
      * up into a "larger" item such as a storage block, of which no more than one (1) of this resulting item should be
      * crafted.
      */
-    private static boolean isCompressionRecipe(CraftingRecipe recipe, RegistryAccess access) {
+    private static boolean isCompressionRecipe(CraftingRecipe recipe) {
         if (result(recipe).getCount() != 1) {
             return false;
         }
@@ -318,11 +308,8 @@ public class CompressionService {
      * recipe and hence restore the original quantity of the smaller variant item previously compressed.
      */
     private static boolean isIrreversible(
-            CraftingRecipe recipe,
-            List<CraftingRecipe> candidates,
-            List<CompressionOverride> overrides,
-            RegistryAccess access) {
-        if (overrideRecipe(recipe, overrides, access)) {
+            CraftingRecipe recipe, List<CraftingRecipe> candidates, List<CompressionOverride> overrides) {
+        if (overrideRecipe(recipe, overrides)) {
             return false;
         }
 
@@ -368,8 +355,7 @@ public class CompressionService {
      * items not being reversible. Hence, we override any reversibility checks and generate a variant for such an item
      * based on its usually irreversible recipe.
      */
-    private static boolean overrideRecipe(
-            CraftingRecipe recipe, List<CompressionOverride> overrides, RegistryAccess access) {
+    private static boolean overrideRecipe(CraftingRecipe recipe, List<CompressionOverride> overrides) {
         var output = result(recipe);
 
         if (isBlacklisted(output)) {

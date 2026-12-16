@@ -68,18 +68,18 @@ run {
 
         versionCatalogs {
             val mc = "26.1.2"
-            val nf = "$mc.126"
+            val nf = "$mc.130"
             val maj = mc.substringBeforeLast('.')
 
             create("core") {
                 version("minecraft", mc)
                 version("neoforge", nf)
-                version("ae2", "$maj.13-beta")
+                version("ae2", "$maj.15-beta")
                 library("ae2", "org.appliedenergistics", "appliedenergistics2").versionRef("ae2")
             }
 
             create("integration") {
-                version("ae2wtlib", "$maj.1-beta")
+                version("ae2wtlib", "$maj.4-beta")
                 library("ae2wtlib", "de.mari_023", "ae2wtlib").versionRef("ae2wtlib")
                 library("ae2wtlibapi", "de.mari_023", "ae2wtlib_api").versionRef("ae2wtlib")
 
