@@ -21,7 +21,8 @@ import gripe._90.megacells.MEGACells;
 import gripe._90.megacells.integration.Addons;
 
 public class OverrideModelProvider extends ModelProvider {
-    private ItemModelGenerators itemModels;
+    private static final List<String> TIERS = List.of("1k", "4k", "16k", "64k", "256k");
+    private static final Material LED = new Material(AppEng.makeId("item/storage_cell_led"));
 
     public OverrideModelProvider(PackOutput output) {
         super(output, MEGACells.MODID);
@@ -43,28 +44,25 @@ public class OverrideModelProvider extends ModelProvider {
 
     @Override
     protected void registerModels(@NotNull BlockModelGenerators blockModels, @NotNull ItemModelGenerators itemModels) {
-        this.itemModels = itemModels;
-        cells("item", null);
-        cells("fluid", null);
+        cells(itemModels, AppEng.MOD_ID, "item_cell_housing", "item_storage_cell");
+        cells(itemModels, AppEng.MOD_ID, "fluid_cell_housing", "fluid_storage_cell");
 
-        cells("chemical", Addons.APPMEK);
-        cells("mana", Addons.APPBOT);
-        cells("source", Addons.ARSENG);
-        cells("experience", Addons.APPEX);
-        cells("soul", Addons.APPLIEDSOUL);
+        cells(itemModels, Addons.APPMEK.getModId(), "chemical_cell_housing", "chemical_storage_cell");
+        cells(itemModels, Addons.APPBOT.getModId(), "mana_cell_housing", "mana_storage_cell");
+        cells(itemModels, Addons.ARSENG.getModId(), "source_cell_housing", "source_storage_cell");
+        cells(itemModels, Addons.APPEX.getModId(), "experience_cell_housing", "experience_storage_cell");
+        cells(itemModels, Addons.APPLIEDSOUL.getModId(), "soul_cell_housing", "soul_storage_cell");
+
+        cells(itemModels, "ae2things", "disk_housing", "disk_drive");
     }
 
-    private void cells(String keyType, Addons addon) {
-        var namespace = addon == null ? AppEng.MOD_ID : addon.getModId();
+    private void cells(ItemModelGenerators itemModels, String namespace, String housingID, String cellPrefix) {
+        var housing = new Material(Identifier.fromNamespaceAndPath(namespace, "item/" + housingID));
 
-        for (var tier : List.of("1k", "4k", "16k", "64k", "256k")) {
-            var cell = Identifier.fromNamespaceAndPath(namespace, keyType + "_storage_cell_" + tier);
-            var target = cell.withPrefix("item/");
-            itemModels.generateLayeredItem(
-                    target,
-                    new Material(Identifier.fromNamespaceAndPath(namespace, "item/" + keyType + "_cell_housing")),
-                    new Material(AppEng.makeId("item/storage_cell_led")),
-                    new Material(AppEng.makeId("item/storage_cell_side_" + tier)));
+        for (var tier : TIERS) {
+            var cell = Identifier.fromNamespaceAndPath(namespace, "item/" + cellPrefix + "_" + tier);
+            var side = new Material(AppEng.makeId("item/storage_cell_side_" + tier));
+            itemModels.generateLayeredItem(cell, housing, LED, side);
         }
     }
 
